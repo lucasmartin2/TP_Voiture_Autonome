@@ -107,7 +107,6 @@ void CAN_COM_Map(CAN_HandleTypeDef *hcan)
 	switch(id)
 	{
 		case e_CAN_SPEED:		speed		(RxHeader, RxData); 		break;
-		// TODO : Fill in using e_CAN_SPEED case as an example, and call the static methods below :
 		case e_CAN_LIGHTINGS:		lightings		(RxHeader, RxData); 		break;
 		case e_CAN_MOTOR:		motor		(RxHeader, RxData); 		break;
 	}
@@ -119,25 +118,24 @@ void CAN_COM_Map(CAN_HandleTypeDef *hcan)
  */
 void CAN_send_lightings(void)
 {
-	// TODO : Fill in TxHeader and TxData and send on CAN2 with HAL_CAN_AddTxMessage()
 	enum Blink_state blink_cmd;
 	enum Beam_state beam_cmd;
 
 	CAN_TxHeaderTypeDef   TxHeader;
 	TxHeader.DLC   = 2;
 	TxHeader.StdId = 0x123;
-	TxHeader.ExtId = 0x01;
 	TxHeader.IDE   = CAN_ID_STD;
 	TxHeader.RTR = CAN_RTR_DATA;
 	TxHeader.TransmitGlobalTime = DISABLE;
 
 	uint8_t               TxData[8];
-	TxData[0] = 1;
+	TxData[0] = 0;
+	TxData[1] = 2;
 
 	blink_cmd = get_blink_cmd();
 	beam_cmd = get_beam_cmd();
 
-	HAL_CAN_AddTxMessage(&hcan2,TxHeader,TxData,TxMailbox1);
+	HAL_CAN_AddTxMessage(&hcan2,&TxHeader,TxData,TxMailbox1);
 }
 
 
@@ -153,10 +151,6 @@ void CAN_send_lightings(void)
 static void lightings(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)
 {
 
-	// TODO : Fill in using speed() as an example, and use the following methods :
-	// - set_high_beam()
-	// - set_low_beam
-	// - set_blink_state()
 	if(RxData[0] == 2)
 	{
 		set_high_beam(true);
@@ -181,8 +175,7 @@ static void lightings(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)
  */
 static void motor(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)
 {
-	// TODO : Fill in using speed() as an example, and use the following methods :
-	// - set_rpm()
+
 	if(RxHeader.DLC >= 2)
 	{
 		unsigned short f1 = RxData[1]<<8;
