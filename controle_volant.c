@@ -141,6 +141,7 @@ int main()
                 if (event.code==2){
                     frame.can_id = 0x321 ;
                     frame.can_dlc = 3;
+                    printf("Accélération\r\n");
                     float acc=(((float)event.value)/255)*100;
                     frame.data[0]=100-(int)(acc);
                     if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
@@ -152,6 +153,7 @@ int main()
                 if (event.code==5){  
                     frame.can_id = 0x321 ;
                     frame.can_dlc = 3;  
+                    printf("Freins\r\n");
                     float frein=(((float)event.value)/255)*100;                
                     frame.data[1]=100-(int)(frein);
                     if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
@@ -163,6 +165,7 @@ int main()
                 if (event.value==1 && event.code==290){ 
                     frame.can_id = 0x123;
                     frame.can_dlc = 2;  
+                    printf("Cligno gauche\r\n");
                     if (etat_cligno!=1){
                         frame.data[1]=0x01;
                         etat_cligno=1;
@@ -182,6 +185,7 @@ int main()
                 if (event.value==1 && event.code==289){ 
                     frame.can_id = 0x123;
                     frame.can_dlc = 2;  
+                    printf("Cligno droit\r\n");
                     if (etat_cligno!=2){
                         frame.data[1]=0x02;
                         etat_cligno=2;
