@@ -19,7 +19,7 @@
 
 #include "bitmaskros.h"
 
-#define DEFAULT_DEVICE_NAME "/dev/input/event14"
+#define DEFAULT_DEVICE_NAME "/dev/input/event6"
 #define DEFAULT_UPDATE_RATE      25.0
 #define DEFAULT_MOTION_FREQUENCY  0.1
 #define DEFAULT_MOTION_AMPLITUDE  1.0
@@ -81,7 +81,7 @@ int main()
         /* Open event device with write permission */
         device_handle = open(device_name,O_RDWR|O_NONBLOCK);
         frame.can_id = 0x321 | CAN_EFF_FLAG;
-        frame.data[0]=0x20;
+        frame.data[0]=0x00;
         frame.data[1]=0x00;
         frame.data[2]=0x00;
         frame.can_dlc = 3;
@@ -89,7 +89,10 @@ int main()
         if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
             perror("Write");
         return 1;
-    }
+        }
+
+        int etat_cligno=0;
+        int etat_feux=0;
     while(1){
 
         if (device_handle<0) {
@@ -103,32 +106,106 @@ int main()
 
         /* Get events */
         while (read(device_handle,&event,sizeof(event))==sizeof(event)) {
-            printf("kjhdflkjed:%d\r\n",event.value);
-            printf("kjhdf:%d\r\n",event.code);
-            if (event.type==EV_ABS && event.code==axis_code) {
+            printf("type:%d\r\n",event.type);
+            printf("code:%d\r\n\n",event.code);
 
-                if (event.value>0x7FFF){
-                    float coef=(((float)(event.value-0x7FFF))/((float)0x7FFF));
-                    signed char verif = (- coef*100);
-                    if (verif<-100){
-                        verif=-100;
+            
+                if (event.code==0){
+                    frame.can_id = 0x321 | CAN_EFF_FLAG;
+                    frame.can_dlc = 3;
+                    printf("volant\r\n");                    
+                    if (event.value>0x7FFF){
+                        float coef=(((float)(event.value-0x7FFF))/((float)0x7FFF));
+                        signed char verif = (- coef*100);
+                        if (verif<-100){
+                            verif=-100;
+                        }
+                        frame.data[2]=(unsigned char)verif;
                     }
-                    frame.data[2]=(unsigned char)verif;
+
+                    else if (event.value<0x7FFF){
+                        float coef = 1-(((float)event.value)/((float)0x7FFF));
+                        frame.data[2]=coef*100;
+                        if (frame.data[2]>100){
+                            frame.data[2]=100;
+                        }
+                    }
+                }
+                
+                if (event.code==2){
+                    frame.can_id = 0x321 | CAN_EFF_FLAG;
+                    frame.can_dlc = 3;
+                    float acc=(((float)event.value)/255)*100;
+                    frame.data[0]=100-(int)(acc);
                 }
 
-                else if (event.value<0x7FFF){
-                    float coef = 1-(((float)event.value)/((float)0x7FFF));
-                    frame.data[2]=coef*100;
-                    if (frame.data[2]>100){
-                        frame.data[2]=100;
+                if (event.code==5){  
+                    frame.can_id = 0x21 | CAN_EFF_FLAG;
+                    frame.can_dlc = 3;  
+                    float frein=(((float)event.value)/255)*100;                
+                    frame.data[1]=100-(int)(frein);
+                }
+
+                if (event.code==290){  
+                    sleep(1);
+                    frame.can_id = 0x123;
+                    frame.can_dlc = 2;  
+                    if (etat_cligno!=1){
+                        frame.data[1]=0x01;
+                        etat_cligno=1;
+                    }
+
+                    else{
+                        frame.data[1]=0x00;
+                        etat_cligno=0;
+                    }
+
+                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
                     }
                 }
 
-            }
+                else if (event.code==289){ 
+                    frame.can_id = 0x123;
+                    frame.can_dlc = 2;  
+                    if (etat_cligno!=2){
+                        frame.data[1]=0x02;
+                        etat_cligno=2;
+                    }
+
+                    else{
+                        frame.data[1]=0x00;
+                        etat_cligno--;
+                    }
+                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
+                }
+                
+                else if (event.code==291){  
+                    frame.can_id = 0x123;
+                    frame.can_dlc = 2;  
+                    if (etat_cligno!=3){
+                        frame.data[1]=0x03;
+                        etat_cligno=3;
+                    }
+
+                    else{
+                        frame.data[1]=0x00;
+                        etat_cligno=0;
+                    }
+
+                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
+                }
+            
         }
-
+        event.code=100;
         //Longueur des données
-        frame.can_dlc = 3;
 
         if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
             perror("Write");
