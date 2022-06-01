@@ -80,7 +80,7 @@ int main()
 
         /* Open event device with write permission */
         device_handle = open(device_name,O_RDWR|O_NONBLOCK);
-        frame.can_id = 0x321 | CAN_EFF_FLAG;
+        frame.can_id = 0x321;
         frame.data[0]=0x00;
         frame.data[1]=0x00;
         frame.data[2]=0x00;
@@ -110,10 +110,11 @@ int main()
             printf("code:%d\r\n\n",event.code);
 
             
-                if (event.code==0){
-                    frame.can_id = 0x321 | CAN_EFF_FLAG;
+                if (event.type==EV_ABS && event.code==0){
+                    frame.can_id = 0x321;
                     frame.can_dlc = 3;
-                    printf("volant\r\n");                    
+                    printf("volant\r\n");
+                    printf("value:%d\r\n",event.value);                    
                     if (event.value>0x7FFF){
                         float coef=(((float)(event.value-0x7FFF))/((float)0x7FFF));
                         signed char verif = (- coef*100);
@@ -130,24 +131,36 @@ int main()
                             frame.data[2]=100;
                         }
                     }
+                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
+                    printf("value:%d\r\n\n",event.value);     
                 }
                 
                 if (event.code==2){
-                    frame.can_id = 0x321 | CAN_EFF_FLAG;
+                    frame.can_id = 0x321 ;
                     frame.can_dlc = 3;
                     float acc=(((float)event.value)/255)*100;
                     frame.data[0]=100-(int)(acc);
+                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
                 }
 
                 if (event.code==5){  
-                    frame.can_id = 0x21 | CAN_EFF_FLAG;
+                    frame.can_id = 0x321 ;
                     frame.can_dlc = 3;  
                     float frein=(((float)event.value)/255)*100;                
                     frame.data[1]=100-(int)(frein);
+                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
                 }
 
-                if (event.code==290){  
-                    sleep(1);
+                if (event.value==1 && event.code==290){ 
                     frame.can_id = 0x123;
                     frame.can_dlc = 2;  
                     if (etat_cligno!=1){
@@ -166,7 +179,7 @@ int main()
                     }
                 }
 
-                else if (event.code==289){ 
+                if (event.value==1 && event.code==289){ 
                     frame.can_id = 0x123;
                     frame.can_dlc = 2;  
                     if (etat_cligno!=2){
@@ -176,15 +189,15 @@ int main()
 
                     else{
                         frame.data[1]=0x00;
-                        etat_cligno--;
+                        etat_cligno=0;
                     }
                     if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
                         perror("Write");
                     return 1;
                     }
                 }
-                
-                else if (event.code==291){  
+
+                if (event.value==1 && event.code==291){ 
                     frame.can_id = 0x123;
                     frame.can_dlc = 2;  
                     if (etat_cligno!=3){
@@ -196,24 +209,51 @@ int main()
                         frame.data[1]=0x00;
                         etat_cligno=0;
                     }
-
                     if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
                         perror("Write");
                     return 1;
                     }
                 }
+
+                if (event.value==1 && event.code==708){ 
+                    frame.can_id = 0x123;
+                    frame.can_dlc = 2;  
+                    if (etat_feux!=1){
+                        frame.data[0]=0x01;
+                        etat_feux=1;
+                    }
+
+                    else{
+                        frame.data[0]=0x00;
+                        etat_feux=0;
+                    }
+                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
+                }
+
+                if (event.value==1 && event.code==707){ 
+                    frame.can_id = 0x123;
+                    frame.can_dlc = 2;  
+                    if (etat_feux!=2){
+                        frame.data[0]=0x02;
+                        etat_cligno=2;
+                    }
+
+                    else{
+                        frame.data[0]=0x00;
+                        etat_cligno=0;
+                    }
+                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
+                }
+
+                
             
         }
-        event.code=100;
-        //Longueur des données
-
-        if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-            perror("Write");
-        return 1;
-        }
-    
-
-
 
     }
 
