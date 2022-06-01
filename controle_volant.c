@@ -135,6 +135,7 @@ int main()
                 if (event.code==2){
                     frame.can_id = 0x321 | CAN_EFF_FLAG;
                     frame.can_dlc = 3;
+                    printf("Accélération\r\n");
                     float acc=(((float)event.value)/255)*100;
                     frame.data[0]=100-(int)(acc);
                 }
@@ -142,6 +143,7 @@ int main()
                 if (event.code==5){  
                     frame.can_id = 0x21 | CAN_EFF_FLAG;
                     frame.can_dlc = 3;  
+                    printf("Freins\r\n");
                     float frein=(((float)event.value)/255)*100;                
                     frame.data[1]=100-(int)(frein);
                 }
@@ -150,6 +152,7 @@ int main()
                     sleep(1);
                     frame.can_id = 0x123;
                     frame.can_dlc = 2;  
+                    prinf("Cligno gauche\r\n");
                     if (etat_cligno!=1){
                         frame.data[1]=0x01;
                         etat_cligno=1;
@@ -169,6 +172,7 @@ int main()
                 else if (event.code==289){ 
                     frame.can_id = 0x123;
                     frame.can_dlc = 2;  
+                    printf("Cligno droit\r\n");
                     if (etat_cligno!=2){
                         frame.data[1]=0x02;
                         etat_cligno=2;
@@ -176,7 +180,7 @@ int main()
 
                     else{
                         frame.data[1]=0x00;
-                        etat_cligno--;
+                        etat_cligno--;//faut pas faire moins 2 ici?
                     }
                     if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
                         perror("Write");
@@ -202,6 +206,50 @@ int main()
                     return 1;
                     }
                 }
+
+
+                /*
+                if (event.code=="touche phare croisement"){  
+                    sleep(1);
+                    frame.can_id = 0x123;
+                    frame.can_dlc = 2;  
+                    prinf("Cligno gauche\r\n");
+                    if (etat_cligno!=1){
+                        frame.data[0]=0x01;
+                        etat_cligno=1;
+                    }
+
+                    else{
+                        frame.data[0]=0x00;
+                        etat_cligno=0;
+                    }
+
+                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
+                }
+
+                else if (event.code=="touche phare route"){ 
+                    frame.can_id = 0x123;
+                    frame.can_dlc = 2;  
+                    printf("Cligno droit\r\n");
+                    if (etat_cligno!=2){
+                        frame.data[0]=0x02;
+                        etat_cligno=2;
+                    }
+
+                    else{
+                        frame.data[0]=0x00;
+                        etat_cligno=0;
+                    }
+                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
+                }*/
+                
+                
             
         }
         event.code=100;
