@@ -47,7 +47,7 @@ int device_handle;
 int axis_min, axis_max;
 
 
-struct ff_effect effect;
+volatile struct ff_effect effect;
 char direction;
 
 /* Initialize device, create constant force effect */
@@ -153,9 +153,6 @@ void init_device()
 
 	/* Upload effect */
 	if (ioctl(device_handle,EVIOCSFF,&effect)<0) {
-        printf("%d\r\n",device_handle);
-        printf("%d\r\n",EVIOCSFF);
-        printf("%d\r\n\n",&effect);
 		fprintf(stderr,"ERROR: uploading effect failed (%s) [%s:%d]\n",
 		        strerror(errno),__FILE__,__LINE__);
 		exit(1);
@@ -180,7 +177,7 @@ void init_device()
 
 int main()
 {
-    double position,center,force;
+    double time,position,center,force;
     /* Initialize device, create constant force effect */
     init_device();
     /* For ever */
@@ -285,9 +282,6 @@ int main()
             }
         }
 
-		/* Next time... */
-		usleep((unsigned long)(1000000.0/update_rate));
-
 	
 
         if (device_handle<0) {
@@ -302,163 +296,164 @@ int main()
         /* Get events */
         while (read(device_handle,&event,sizeof(event))==sizeof(event)) {
             if (event.type==EV_ABS && event.code==axis_code) {
-			position=((double)((event.value)-axis_min))*2.0/(axis_max-axis_min)-1.0;
-			printf("position:%f\r\n",position);
-			printf("value:%d\r\n",event.value);
-			printf("min:%d\r\n",axis_min);
-			printf("max:%d\r\n\n",axis_max);
-			if (position>1.0) position=1.0;
-			else if (position<-1.0) position=-1.0;
-		}
+                position=((double)((event.value)-axis_min))*2.0/(axis_max-axis_min)-1.0;
+                printf("position:%f\r\n",position);
+                printf("value:%d\r\n",event.value);
+                printf("min:%d\r\n",axis_min);
+                printf("max:%d\r\n\n",axis_max);
+                if (position>1.0) position=1.0;
+                else if (position<-1.0) position=-1.0;
+		    }
             
             printf("type:%d\r\n",event.type);
             printf("code:%d\r\n\n",event.code);
 
+            /*
+            if (event.type==EV_ABS && event.code==0){
+                frame.can_id = 0x321;
+                frame.can_dlc = 3;
+                printf("volant\r\n");
+                printf("value:%d\r\n",event.value);                    
+                if (event.value>0x7FFF){
+                    float coef=(((float)(event.value-0x7FFF))/((float)0x7FFF));
+                    signed char verif = (- coef*100);
+                    if (verif<-100){
+                        verif=-100;
+                    }
+                    frame.data[2]=(unsigned char)verif;
+                }
+
+                else if (event.value<0x7FFF){
+                    float coef = 1-(((float)event.value)/((float)0x7FFF));
+                    frame.data[2]=coef*100;
+                    if (frame.data[2]>100){
+                        frame.data[2]=100;
+                    }
+                }
+                if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                    perror("Write");
+                return 1;
+                }
+                printf("value:%d\r\n\n",event.value);     
+            }
             
-                if (event.type==EV_ABS && event.code==0){
-                    frame.can_id = 0x321;
-                    frame.can_dlc = 3;
-                    printf("volant\r\n");
-                    printf("value:%d\r\n",event.value);                    
-                    if (event.value>0x7FFF){
-                        float coef=(((float)(event.value-0x7FFF))/((float)0x7FFF));
-                        signed char verif = (- coef*100);
-                        if (verif<-100){
-                            verif=-100;
-                        }
-                        frame.data[2]=(unsigned char)verif;
-                    }
-
-                    else if (event.value<0x7FFF){
-                        float coef = 1-(((float)event.value)/((float)0x7FFF));
-                        frame.data[2]=coef*100;
-                        if (frame.data[2]>100){
-                            frame.data[2]=100;
-                        }
-                    }
-                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                        perror("Write");
-                    return 1;
-                    }
-                    printf("value:%d\r\n\n",event.value);     
+            if (event.code==2){
+                frame.can_id = 0x321 ;
+                frame.can_dlc = 3;
+                printf("Accélération\r\n");
+                float acc=(((float)event.value)/255)*100;
+                frame.data[0]=100-(int)(acc);
+                if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                    perror("Write");
+                return 1;
                 }
-                
-                if (event.code==2){
-                    frame.can_id = 0x321 ;
-                    frame.can_dlc = 3;
-                    printf("Accélération\r\n");
-                    float acc=(((float)event.value)/255)*100;
-                    frame.data[0]=100-(int)(acc);
-                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                        perror("Write");
-                    return 1;
-                    }
+            }
+
+            if (event.code==5){  
+                frame.can_id = 0x321 ;
+                frame.can_dlc = 3;  
+                printf("Freins\r\n");
+                float frein=(((float)event.value)/255)*100;                
+                frame.data[1]=100-(int)(frein);
+                if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                    perror("Write");
+                return 1;
+                }
+            }
+
+            if (event.value==1 && event.code==290){ 
+                frame.can_id = 0x123;
+                frame.can_dlc = 2;  
+                printf("Cligno gauche\r\n");
+                if (etat_cligno!=1){
+                    frame.data[1]=0x01;
+                    etat_cligno=1;
                 }
 
-                if (event.code==5){  
-                    frame.can_id = 0x321 ;
-                    frame.can_dlc = 3;  
-                    printf("Freins\r\n");
-                    float frein=(((float)event.value)/255)*100;                
-                    frame.data[1]=100-(int)(frein);
-                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                        perror("Write");
-                    return 1;
-                    }
+                else{
+                    frame.data[1]=0x00;
+                    etat_cligno=0;
                 }
 
-                if (event.value==1 && event.code==290){ 
-                    frame.can_id = 0x123;
-                    frame.can_dlc = 2;  
-                    printf("Cligno gauche\r\n");
-                    if (etat_cligno!=1){
-                        frame.data[1]=0x01;
-                        etat_cligno=1;
-                    }
+                if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                    perror("Write");
+                return 1;
+                }
+            }
 
-                    else{
-                        frame.data[1]=0x00;
-                        etat_cligno=0;
-                    }
-
-                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                        perror("Write");
-                    return 1;
-                    }
+            if (event.value==1 && event.code==289){ 
+                frame.can_id = 0x123;
+                frame.can_dlc = 2;  
+                printf("Cligno droit\r\n");
+                if (etat_cligno!=2){
+                    frame.data[1]=0x02;
+                    etat_cligno=2;
                 }
 
-                if (event.value==1 && event.code==289){ 
-                    frame.can_id = 0x123;
-                    frame.can_dlc = 2;  
-                    printf("Cligno droit\r\n");
-                    if (etat_cligno!=2){
-                        frame.data[1]=0x02;
-                        etat_cligno=2;
-                    }
+                else{
+                    frame.data[1]=0x00;
+                    etat_cligno=0;
+                }
+                if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                    perror("Write");
+                return 1;
+                }
+            }
 
-                    else{
-                        frame.data[1]=0x00;
-                        etat_cligno=0;
-                    }
-                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                        perror("Write");
-                    return 1;
-                    }
+            if (event.value==1 && event.code==291){ 
+                frame.can_id = 0x123;
+                frame.can_dlc = 2;  
+                if (etat_cligno!=3){
+                    frame.data[1]=0x03;
+                    etat_cligno=3;
                 }
 
-                if (event.value==1 && event.code==291){ 
-                    frame.can_id = 0x123;
-                    frame.can_dlc = 2;  
-                    if (etat_cligno!=3){
-                        frame.data[1]=0x03;
-                        etat_cligno=3;
-                    }
+                else{
+                    frame.data[1]=0x00;
+                    etat_cligno=0;
+                }
+                if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                    perror("Write");
+                return 1;
+                }
+            }
 
-                    else{
-                        frame.data[1]=0x00;
-                        etat_cligno=0;
-                    }
-                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                        perror("Write");
-                    return 1;
-                    }
+            if (event.value==1 && event.code==708){ 
+                frame.can_id = 0x123;
+                frame.can_dlc = 2;  
+                if (etat_feux!=1){
+                    frame.data[0]=0x01;
+                    etat_feux=1;
                 }
 
-                if (event.value==1 && event.code==708){ 
-                    frame.can_id = 0x123;
-                    frame.can_dlc = 2;  
-                    if (etat_feux!=1){
-                        frame.data[0]=0x01;
-                        etat_feux=1;
-                    }
+                else{
+                    frame.data[0]=0x00;
+                    etat_feux=0;
+                }
+                if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                    perror("Write");
+                return 1;
+                }
+            }
 
-                    else{
-                        frame.data[0]=0x00;
-                        etat_feux=0;
-                    }
-                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                        perror("Write");
-                    return 1;
-                    }
+            if (event.value==1 && event.code==707){ 
+                frame.can_id = 0x123;
+                frame.can_dlc = 2;  
+                if (etat_feux!=2){
+                    frame.data[0]=0x02;
+                    etat_cligno=2;
                 }
 
-                if (event.value==1 && event.code==707){ 
-                    frame.can_id = 0x123;
-                    frame.can_dlc = 2;  
-                    if (etat_feux!=2){
-                        frame.data[0]=0x02;
-                        etat_cligno=2;
-                    }
-
-                    else{
-                        frame.data[0]=0x00;
-                        etat_cligno=0;
-                    }
-                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                        perror("Write");
-                    return 1;
-                    }
+                else{
+                    frame.data[0]=0x00;
+                    etat_cligno=0;
                 }
+                if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                    perror("Write");
+                return 1;
+                }
+            }
+            */
 
                 
             
