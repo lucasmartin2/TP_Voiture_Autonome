@@ -215,24 +215,18 @@ int main(void)
 
 
   while (1){
-	  /*int compt_speed = 1;
-	  while (compt_speed < 60 ) {
-		  compt_speed += 1;
-		  HAL_Delay(50);
-		  set_speed(compt_speed);
-	  }
-	  set_speed(60);
-	  speed(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)*/
-	  //CAN_send_lightings();
-	  CAN_send_move_car();
-	  printf(" %d", road_left);
+	 controle_direction();
 
 
 
 
-
-      HAL_Delay(100);
-      HAL_ADC_Start_IT(&hadc1);
+	  /*CAN_send_move_car(0x30, 0x00, 0x00);
+      HAL_Delay(11000);
+	  CAN_send_move_car(0x25, 0x00, 0x32);
+      HAL_Delay(1300);
+	  CAN_send_move_car(0x00, 0x64, 0x00);
+      HAL_Delay(20000);
+      HAL_ADC_Start_IT(&hadc1);*/
 
     /* USER CODE END WHILE */
 

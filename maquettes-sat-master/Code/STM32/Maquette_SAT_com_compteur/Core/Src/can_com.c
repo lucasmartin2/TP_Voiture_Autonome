@@ -17,7 +17,12 @@ HAL_StatusTypeDef 	  status;
 static void lightings(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData);
 static void motor(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData);
 static void speed(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData);
-
+static void full_left(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData);
+static void left(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData);
+static void middle_left(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData);
+static void middle_right(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData);
+static void right(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData);
+static void full_right(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData);
 
 /*
  * @brief : Init CAN1 and CAN2
@@ -109,8 +114,9 @@ void CAN_COM_Map(CAN_HandleTypeDef *hcan)
 		case e_CAN_LIGHTINGS: 	lightings	(RxHeader, RxData); 		break;
 		case e_CAN_MOTOR:		motor		(RxHeader, RxData); 		break;
 		case e_CAN_SPEED:		speed		(RxHeader, RxData); 		break;
-		case e_CAN_FULL_LEFT: 	full_left	(RxHeader, RxData); 		break;
+
 		case e_CAN_LEFT:		left		(RxHeader, RxData); 		break;
+		case e_CAN_FULL_LEFT: 	full_left	(RxHeader, RxData); 		break;
 		case e_CAN_MIDDLE_LEFT:		middle_left		(RxHeader, RxData); 		break;
 		case e_CAN_MIDDLE_RIGHT: 	middle_right	(RxHeader, RxData); 		break;
 		case e_CAN_RIGHT:		right		(RxHeader, RxData); 		break;
@@ -156,7 +162,7 @@ void CAN_send_lightings(void)
 
 
 
-void CAN_send_move_car(void)
+void CAN_send_move_car(int throttle, int brake, int steering)
 {
 
 	CAN_TxHeaderTypeDef   TxHeader;
@@ -170,9 +176,9 @@ void CAN_send_move_car(void)
 
 	/* Set the data to be transmitted */
 
-	TxData[0] = 0x64;
-	TxData[1] = 0x00;
-	TxData[2] = 0x20;
+	TxData[0] = throttle;
+	TxData[1] = brake;
+	TxData[2] = steering;
 
 	if (HAL_CAN_AddTxMessage(&hcan2, &TxHeader, TxData, &TxMailbox2) != HAL_OK)
 	{
@@ -277,74 +283,95 @@ static void speed(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)
 
 
 
-int road_left = 0;
-int road_right = 0;
-int stop_left = 0;
-int stop_right = 0;
-int yield_left = 0;
-int yield_right = 0;
-int crossing_left = 0;
-int crossing_right = 0;
-int park_left = 0;
-int park_right = 0;
+struct capteur road;
+struct capteur stop;
+struct capteur yield;
+struct capteur crossing;
+struct capteur park;
+static int park_full;
 
 
 static void full_left(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)
 {
-	road_left += RxData[0];
-	stop_left += RxData[1];
-	yield_left += RxData[2];
-	crossing_left += RxData[3];
-	park_left += RxData[4];
-
+	road.full_left = RxData[0];
+	stop.full_left = RxData[1];
+	yield.full_left = RxData[2];
+	crossing.full_left = RxData[3];
+	park.full_left = RxData[4];
 }
+
 
 static void left(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)
 {
-	road_left += RxData[0];
-	stop_left += RxData[1];
-	yield_left += RxData[2];
-	crossing_left += RxData[3];
-	park_left += RxData[4];
+	road.left = RxData[0];
+	stop.left = RxData[1];
+	yield.left = RxData[2];
+	crossing.left = RxData[3];
+	park.left = RxData[4];
 }
 
 static void middle_left(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)
 {
-	road_left += RxData[0];
-	stop_left += RxData[1];
-	yield_left += RxData[2];
-	crossing_left += RxData[3];
-	park_left += RxData[4];
+	road.middle_left = RxData[0];
+	stop.middle_left = RxData[1];
+	yield.middle_left = RxData[2];
+	crossing.middle_left = RxData[3];
+	park.middle_left = RxData[4];
 }
 
 static void middle_right(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)
 {
-	road_right += RxData[0];
-	stop_right += RxData[1];
-	yield_right += RxData[2];
-	crossing_right += RxData[3];
-	park_right += RxData[4];
+	road.middle_right = RxData[0];
+	stop.middle_right = RxData[1];
+	yield.middle_right = RxData[2];
+	crossing.middle_right = RxData[3];
+	park.middle_right = RxData[4];
 }
 
 static void right(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)
 {
-	road_right += RxData[0];
-	stop_right += RxData[1];
-	yield_right += RxData[2];
-	crossing_right += RxData[3];
-	park_right += RxData[4];
+	road.right = RxData[0];
+	stop.right = RxData[1];
+	yield.right = RxData[2];
+	crossing.right = RxData[3];
+	park.right = RxData[4];
 }
 
 static void full_right(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)
 {
-	road_right += RxData[0];
-	stop_right += RxData[1];
-	yield_right += RxData[2];
-	crossing_right += RxData[3];
-	park_right += RxData[4];
+	road.full_right = RxData[0];
+	stop.full_right = RxData[1];
+	yield.full_right = RxData[2];
+	crossing.full_right = RxData[3];
+	park.full_right = RxData[4];
 }
 
 
+void controle_direction(void){
+	if (park.middle_left > 0 && park.middle_right > 0){
+		 CAN_send_move_car(0x20, 0x00, 0x00);
+	}
+
+	if (road.full_left > 90 && road.full_right > 90) {
+		 CAN_send_move_car(0x20, 0x00, 0x30);
+	}
+	else{
+		if (park.middle_left == 0 && park.middle_right == 0){
+			if (road.full_right<5){
+				CAN_send_move_car(0x20, 0x00, 0x30);
+			}
+
+			if (road.full_right>5){
+				CAN_send_move_car(0x20, 0x00, 0xCC);
+			}
+
+			else{
+				CAN_send_move_car(0x20, 0x00, 0x00);
+			}
+		}
+	}
+
+}
 
 
 
