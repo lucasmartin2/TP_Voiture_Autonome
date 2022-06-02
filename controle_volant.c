@@ -19,7 +19,7 @@
 
 #include "bitmaskros.h"
 
-#define DEFAULT_DEVICE_NAME "/dev/input/event4"
+#define DEFAULT_DEVICE_NAME "/dev/input/event6"
 #define DEFAULT_UPDATE_RATE      25.0
 #define DEFAULT_MOTION_FREQUENCY  0.1
 #define DEFAULT_MOTION_AMPLITUDE  1.0
@@ -171,65 +171,11 @@ void init_device()
 		        strerror(errno),__FILE__,__LINE__);
 		exit(1);
 	}
+    
 }
 
 
-/* update the device: set force and query joystick position */
-void update_device(double force, double * position)
-{
-	struct input_event event;
 
-	/* Delete effect */
-	if (stop_and_play && effect.id!=-1) {
-		if (ioctl(device_handle,EVIOCRMFF,effect.id)<0) {
-			fprintf(stderr,"ERROR: removing effect failed (%s) [%s:%d]\n",
-			        strerror(errno),__FILE__,__LINE__);
-			exit(1);
-		}
-		effect.id=-1;
-	}
-
-	/* Set force */
-	if (force>1.0) force=1.0;
-	else if (force<-1.0) force=-1.0;
-	effect.u.constant.level=(short)(force*32767.0);
-	effect.direction=0xC000;
-	effect.u.constant.envelope.attack_level=(short)(force*32767.0); /* this one counts! */
-	effect.u.constant.envelope.fade_level=(short)(force*32767.0); /* only to be safe */
-
-	/* Upload effect */
-	if (ioctl(device_handle,EVIOCSFF,&effect)<0) {
-		perror("upload effect");
-		/* We do not exit here. Indeed, too frequent updates may be
-		 * refused, but that is not a fatal error */
-	}
- 
-	/* Start effect */
-	if (stop_and_play && effect.id!=-1) {
-		memset(&event,0,sizeof(event));
-		event.type=EV_FF;
-		event.code=effect.id;
-		event.value=1;
-		if (write(device_handle,&event,sizeof(event))!=sizeof(event)) {
-			fprintf(stderr,"ERROR: re-starting effect failed (%s) [%s:%d]\n",
-			        strerror(errno),__FILE__,__LINE__);
-			exit(1);
-		}
-	}
-
-	/* Get events */
-	while (read(device_handle,&event,sizeof(event))==sizeof(event)) {
-		if (event.type==EV_ABS && event.code==axis_code) {
-			*position=((double)((event.value)-axis_min))*2.0/(axis_max-axis_min)-1.0;
-			printf("position:%f\r\n",*position);
-			printf("value:%d\r\n",event.value);
-			printf("min:%d\r\n",axis_min);
-			printf("max:%d\r\n\n",axis_max);
-			if (*position>1.0) *position=1.0;
-			else if (*position<-1.0) *position=-1.0;
-		}
-	}
-}
 
 
 int main()
@@ -287,20 +233,57 @@ int main()
 
     int etat_cligno=0;
     int etat_feux=0;
-
-    printf("\n\n TEST\n\n");
-
+    position = 0;
+ 
+    
     while(1){
-
+        
+        center =0;
         /* Calculate spring force */
 		force = 2.2*( center - position ) * spring_strength;
 		if (force >  1.0) force =  1.0;
 		if (force < -1.0) force = -1.0;
 
 
-		/* Set force and ask for joystick position */
-      
-		update_device(force, &position);
+
+
+        /* Delete effect */
+        if (stop_and_play && effect.id!=-1) {
+            if (ioctl(device_handle,EVIOCRMFF,effect.id)<0) {
+                fprintf(stderr,"ERROR: removing effect failed (%s) [%s:%d]\n",
+                        strerror(errno),__FILE__,__LINE__);
+                exit(1);
+            }
+            effect.id=-1;
+        }
+        
+        /* Set force */
+        if (force>1.0) force=1.0;
+        else if (force<-1.0) force=-1.0;
+        effect.u.constant.level=(short)(force*32767.0);
+        effect.direction=0xC000;
+        effect.u.constant.envelope.attack_level=(short)(force*32767.0); /* this one counts! */
+        effect.u.constant.envelope.fade_level=(short)(force*32767.0); /* only to be safe */
+        
+        /* Upload effect */
+        if (ioctl(device_handle,EVIOCSFF,&effect)<0) {
+            perror("upload effect");
+            /* We do not exit here. Indeed, too frequent updates may be
+            * refused, but that is not a fatal error */
+        }
+        
+        /* Start effect */
+        if (stop_and_play && effect.id!=-1) {
+            memset(&event,0,sizeof(event));
+            event.type=EV_FF;
+            event.code=effect.id;
+            event.value=1;
+            if (write(device_handle,&event,sizeof(event))!=sizeof(event)) {
+                fprintf(stderr,"ERROR: re-starting effect failed (%s) [%s:%d]\n",
+                        strerror(errno),__FILE__,__LINE__);
+                exit(1);
+            }
+        }
 
 		/* Next time... */
 		usleep((unsigned long)(1000000.0/update_rate));
@@ -318,6 +301,16 @@ int main()
 
         /* Get events */
         while (read(device_handle,&event,sizeof(event))==sizeof(event)) {
+            if (event.type==EV_ABS && event.code==axis_code) {
+			position=((double)((event.value)-axis_min))*2.0/(axis_max-axis_min)-1.0;
+			printf("position:%f\r\n",position);
+			printf("value:%d\r\n",event.value);
+			printf("min:%d\r\n",axis_min);
+			printf("max:%d\r\n\n",axis_max);
+			if (position>1.0) position=1.0;
+			else if (position<-1.0) position=-1.0;
+		}
+            
             printf("type:%d\r\n",event.type);
             printf("code:%d\r\n\n",event.code);
 
@@ -470,6 +463,7 @@ int main()
                 
             
         }
+        usleep((unsigned long)(1000000.0/update_rate));
 
     }
 
