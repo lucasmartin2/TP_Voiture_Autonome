@@ -41,7 +41,7 @@
 
 
 /* Default values for the options */
-#define DEFAULT_DEVICE_NAME "/dev/input/event6"  //Le choix de l'event dépend des autorisations que l'on a sur ceux-ci.
+#define DEFAULT_DEVICE_NAME "/dev/input/event14"  //Le choix de l'event dépend des autorisations que l'on a sur ceux-ci.
 #define DEFAULT_UPDATE_RATE      25.0
 #define DEFAULT_MOTION_FREQUENCY  0.1
 #define DEFAULT_MOTION_AMPLITUDE  1.0
@@ -205,6 +205,7 @@ int main()
     struct sockaddr_can addr;
     struct ifreq ifr;
     struct can_frame frame;
+    struct can_frame frame_light;
     if ((s = socket(PF_CAN, SOCK_RAW, CAN_RAW)) < 0) {
         perror("Socket");
         return 1;
@@ -234,7 +235,7 @@ int main()
     /* Open event device with write permission */
     device_handle = open(device_name,O_RDWR|O_NONBLOCK);
 
-    //création de la première frame permettant d'initialiser les valeurs de clignotants et phares
+    //création de la première frame 
     frame.can_id = 0x321;
     frame.data[0]=0x00;
     frame.data[1]=0x00;
@@ -243,6 +244,19 @@ int main()
 
     //envoi de la frame
     if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+        perror("Write");
+    return 1;
+    }
+
+    //création de la deuxième frame 
+    frame_light.can_id = 0x123;
+    frame_light.data[0]=0x00;
+    frame_light.data[1]=0x00;
+    frame_light.data[2]=0x00;
+    frame_light.can_dlc = 3;
+
+    //envoi de la frame
+    if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
         perror("Write");
     return 1;
     }
@@ -368,138 +382,141 @@ int main()
 
 
             //event.code=2 correspond à la pédale d'accélérateur
-            if (event.code==2){
-                frame.can_id = 0x321 ;
-                frame.can_dlc = 3;
-                printf("Accélération\r\n");
+            if (event.type=EV_ABS) {
+                if (event.code==2){
+                    frame.can_id = 0x321 ;
+                    frame.can_dlc = 3;
+                    printf("Accélération\r\n");
 
-                //On convertit la valeur lue entre 0 et 100
-                float acc=(((float)event.value)/255)*100;
+                    //On convertit la valeur lue entre 0 et 100
+                    float acc=(((float)event.value)/255)*100;
 
-                frame.data[0]=100-(int)(acc); /*On soustrait la valeur calculée à 100 pour envoyer la frame car 
-                le calibrage est telle que lorsque l'on appuie pas sur la pédale,la valeur renvoyée par celle ci est 255*/
+                    frame.data[0]=100-(int)(acc); /*On soustrait la valeur calculée à 100 pour envoyer la frame car 
+                    le calibrage est telle que lorsque l'on appuie pas sur la pédale,la valeur renvoyée par celle ci est 255*/
 
-                //envoi de la frame
-                if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                    perror("Write");
-                return 1;
+                    //envoi de la frame
+                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
+                
                 }
-             
-            }
-
-
-            //event.code = 5 correspond à la pédale de frein
-            if (event.code==5){  
-                frame.can_id = 0x321 ;
-                frame.can_dlc = 3;  
-                printf("Freins\r\n");
-
-                //On convertit la valeur lue entre 0 et 100
-                float frein=(((float)event.value)/255)*100;               
-
-                frame.data[1]=100-(int)(frein);/*On soustrait la valeur calculée à 100 pour envoyer la frame car 
-                le calibrage est telle que lorsque l'on appuie pas sur la pédale,la valeur renvoyée par celle ci est 255*/
-               
-                //envoi de la frame
-                if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                    perror("Write");
-                return 1;
-                }
-            }
-
-
-            /*event.code=290 correspond à la touche rond. On a decidé que cette touche allumerait le clignotant droit
-            event.value=1 signifie que l'on a appuyé sur la touche*/
-            if (event.value==1 && event.code==290){ 
-
-                frame.can_id = 0x123;//Id de la frame sur laquelle il y a la valeur des clignotants
-                frame.can_dlc = 2;  
-
-                printf("Cligno droite\r\n");
-                //Si etat_cligno est différent de 1 c'est à dire si le clignotant droit n'est pas allumé
-                if (etat_cligno!=1){
-                    frame.data[1]=0x01;//on allume le clignotant droit
-                    etat_cligno=1;//on met etat_cligno à 1
-                }
-
-                /*Si etat cligno égal à 1, alors cela signifie que le clignotant droit est allumée et que l'on veut 
-                cette fois-ci l'éteindre*/
-                else{
-                    frame.data[1]=0x00;//on éteint le clignotant droit.
-                    etat_cligno=0;//on remet etat_cligno à 0
-                }
-
-
-                //envoi de la frame
-                if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                    perror("Write");
-                return 1;
-                }
-            }
-            
             
 
-            //event.code=289 correspond à la touche carrée. On a decidé que cette touche allumerait le clignotant gauche
-            if (event.value==1 && event.code==289){ 
-                frame.can_id = 0x123;
-                frame.can_dlc = 2;  
-                printf("Cligno gauche\r\n");
+                //event.code = 5 correspond à la pédale de frein
+                if (event.code==5){  
+                    frame.can_id = 0x321 ;
+                    frame.can_dlc = 3;  
+                    printf("Freins\r\n");
 
-                //Si etat_cligno est différent de 2 c'est à dire si le clignotant gauche n'est pas allumé
-                if (etat_cligno!=2){
-                    frame.data[1]=0x02;//on allume le clignotant gauche en remettant aussi le clignotant droit à 0.
-                    etat_cligno=2;
-                }
+                    //On convertit la valeur lue entre 0 et 100
+                    float frein=(((float)event.value)/255)*100;               
+
+                    frame.data[1]=100-(int)(frein);/*On soustrait la valeur calculée à 100 pour envoyer la frame car 
+                    le calibrage est telle que lorsque l'on appuie pas sur la pédale,la valeur renvoyée par celle ci est 255*/
                 
-                /*Si etat cligno égal à 2, alors cela signifie que le clignotant gauche est allumée et que l'on veut 
-                cette fois-ci l'éteindre*/
-                else{
-                    frame.data[1]=0x00;
-                    etat_cligno=0;
-                }
-
-                //envoi de la frame
-                if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                    perror("Write");
-                return 1;
+                    //envoi de la frame
+                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
                 }
             }
 
 
-            //event.code=291 correspond à la touche triangle. On a decidé que cette touche allumerait les warnings
-            if (event.value==1 && event.code==291){ 
-                frame.can_id = 0x123;
-                frame.can_dlc = 2;  
+           
+                /*event.code=290 correspond à la touche rond. On a decidé que cette touche allumerait le clignotant droit
+                event.value=1 signifie que l'on a appuyé sur la touche*/
+                if (event.value==1 && event.code==290){ 
+
+                    frame_light.can_id = 0x123;//Id de la frame sur laquelle il y a la valeur des clignotants
+                    frame_light.can_dlc = 2;  
+
+                    printf("Cligno droite\r\n");
+                    //Si etat_cligno est différent de 1 c'est à dire si le clignotant droit n'est pas allumé
+                    if (etat_cligno!=1){
+                        frame_light.data[1]=0x01;//on allume le clignotant droit
+                        etat_cligno=1;//on met etat_cligno à 1
+                    }
+
+                    /*Si etat cligno égal à 1, alors cela signifie que le clignotant droit est allumée et que l'on veut 
+                    cette fois-ci l'éteindre*/
+                    else{
+                        frame_light.data[1]=0x00;//on éteint le clignotant droit.
+                        etat_cligno=0;//on remet etat_cligno à 0
+                    }
+
+
+                    //envoi de la frame
+                    if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
+                }
                 
-                //Si etat_cligno est différent de 3 c'est à dire si les warnings ne sont pas allumés
-                if (etat_cligno!=3){
-                    frame.data[1]=0x03;//on allume le clignotant gauche et le clignotant droit
-                    etat_cligno=3;
+                
+
+                //event.code=289 correspond à la touche carrée. On a decidé que cette touche allumerait le clignotant gauche
+                if (event.value==1 && event.code==289){ 
+                    frame_light.can_id = 0x123;
+                    frame_light.can_dlc = 2;  
+                    printf("Cligno gauche\r\n");
+
+                    //Si etat_cligno est différent de 2 c'est à dire si le clignotant gauche n'est pas allumé
+                    if (etat_cligno!=2){
+                        frame_light.data[1]=0x02;//on allume le clignotant gauche en remettant aussi le clignotant droit à 0.
+                        etat_cligno=2;
+                    }
+                    
+                    /*Si etat cligno égal à 2, alors cela signifie que le clignotant gauche est allumée et que l'on veut 
+                    cette fois-ci l'éteindre*/
+                    else{
+                        frame_light.data[1]=0x00;
+                        etat_cligno=0;
+                    }
+
+                    //envoi de la frame
+                    if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
                 }
 
-                /*Si etat cligno égal à 3, alors cela signifie que les warnings sont allumés et que l'on veut 
-                cette fois-ci les éteindre*/
-                else{
-                    frame.data[1]=0x00;
-                    etat_cligno=0;
-                }
 
-                //envoi de la frame
-                if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                    perror("Write");
-                return 1;
+                //event.code=291 correspond à la touche triangle. On a decidé que cette touche allumerait les warnings
+                if (event.value==1 && event.code==291){ 
+                    frame_light.can_id = 0x123;
+                    frame_light.can_dlc = 2;  
+                    
+                    //Si etat_cligno est différent de 3 c'est à dire si les warnings ne sont pas allumés
+                    if (etat_cligno!=3){
+                        frame_light.data[1]=0x03;//on allume le clignotant gauche et le clignotant droit
+                        etat_cligno=3;
+                    }
+
+                    /*Si etat cligno égal à 3, alors cela signifie que les warnings sont allumés et que l'on veut 
+                    cette fois-ci les éteindre*/
+                    else{
+                        frame_light.data[1]=0x00;
+                        etat_cligno=0;
+                    }
+
+                    //envoi de la frame
+                    if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
                 }
-            }
 
 
             //event.code=708 correspond à la touche "-". On a decidé que cette touche allumerait les feux de croisement
             if (event.value==1 && event.code==708){ 
-                frame.can_id = 0x123;//Id de la frame sur laquelle il y a la valeur des phares
-                frame.can_dlc = 2;  
+                frame_light.can_id = 0x123;//Id de la frame sur laquelle il y a la valeur des phares
+                frame_light.can_dlc = 2;  
 
                 //Si etat_feux est différent de 1 c'est à dire si les feux de croisement ne sont pas allumés
                 if (etat_feux!=1){
-                    frame.data[0]=0x01;//on allume les feux de croisement
+                    frame_light.data[0]=0x01;//on allume les feux de croisement
                     etat_feux=1;//on affecte etat_feux à 1
                 }
 
@@ -507,12 +524,12 @@ int main()
                 /*Si etat_feux égal à 1, alors cela signifie que les feux de croisement sont allumés et que l'on veut 
                 cette fois-ci les éteindre*/
                 else{
-                    frame.data[0]=0x00;
+                    frame_light.data[0]=0x00;
                     etat_feux=0;
                 }
 
                 //envoi de la frame
-                if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
                     perror("Write");
                 return 1;
                 }
@@ -521,24 +538,24 @@ int main()
 
             //event.code=709 correspond à la touche "+". On a decidé que cette touche allumerait les feux de route
             if (event.value==1 && event.code==707){ 
-                frame.can_id = 0x123;
-                frame.can_dlc = 2; 
+                frame_light.can_id = 0x123;
+                frame_light.can_dlc = 2; 
 
                 //Si etat_feux est différent de 2 c'est à dire si les feux de route ne sont pas allumés 
                 if (etat_feux!=2){
-                    frame.data[0]=0x02;//on allume les feux de route
+                    frame_light.data[0]=0x02;//on allume les feux de route
                     etat_feux=2;
                 }
 
                 /*Si etat_feux égal à 2, alors cela signifie que les feux de route sont allumés et que l'on veut 
                 cette fois-ci les éteindre*/
                 else{
-                    frame.data[0]=0x00;
+                    frame_light.data[0]=0x00;
                     etat_feux=0;
                 }
 
                 //envoi de la frame
-                if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
                     perror("Write");
                 return 1;
                 }
