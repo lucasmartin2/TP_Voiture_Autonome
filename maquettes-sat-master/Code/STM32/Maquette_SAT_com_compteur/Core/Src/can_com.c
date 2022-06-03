@@ -10,6 +10,8 @@
 #include "can_com.h"
 #include "dashboard.h"
 
+
+
 uint32_t              TxMailbox1;
 uint32_t              TxMailbox2;
 HAL_StatusTypeDef 	  status;
@@ -268,11 +270,13 @@ static void motor(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)
  * 				CAN Rx Header containing DLC, ID, ...
  * 				CAN Data pointer
  */
+int vitesse = 0;
 static void speed(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)
 {
 	if(RxHeader.DLC >= 1)
 	{
 		set_speed(RxData[0]);
+		vitesse = RxData[0];
 	}
 
 	if(RxHeader.DLC >= 2)
@@ -288,7 +292,7 @@ struct capteur stop;
 struct capteur yield;
 struct capteur crossing;
 struct capteur park;
-static int park_full;
+
 
 
 static void full_left(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)
@@ -347,31 +351,7 @@ static void full_right(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)
 }
 
 
-void controle_direction(void){
-	if (park.middle_left > 0 && park.middle_right > 0){
-		 CAN_send_move_car(0x20, 0x00, 0x00);
-	}
 
-	if (road.full_left > 90 && road.full_right > 90) {
-		 CAN_send_move_car(0x20, 0x00, 0x30);
-	}
-	else{
-		if (park.middle_left == 0 && park.middle_right == 0){
-			if (road.full_right<5){
-				CAN_send_move_car(0x20, 0x00, 0x30);
-			}
-
-			if (road.full_right>5){
-				CAN_send_move_car(0x20, 0x00, 0xCC);
-			}
-
-			else{
-				CAN_send_move_car(0x20, 0x00, 0x00);
-			}
-		}
-	}
-
-}
 
 
 

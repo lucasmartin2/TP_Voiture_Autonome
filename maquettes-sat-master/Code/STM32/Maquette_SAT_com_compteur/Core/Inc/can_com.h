@@ -27,14 +27,16 @@ void CAN_COM_Map(CAN_HandleTypeDef *hcan);
 void CAN_send_lightings(void);
 void CAN_send_move_car(int,int,int);
 
-struct capteur {
+extern int vitesse;
+
+typedef struct capteur {
 	int full_left;
 	int left;
 	int middle_left;
 	int middle_right;
 	int right;
 	int full_right;
-};
+}capteur;
 
 
 

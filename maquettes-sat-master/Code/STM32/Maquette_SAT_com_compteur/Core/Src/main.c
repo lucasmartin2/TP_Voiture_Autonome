@@ -36,6 +36,12 @@
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
 
+
+extern capteur road;
+extern capteur stop;
+extern capteur yield;
+extern capteur crossing;
+extern capteur park;
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
@@ -120,6 +126,7 @@ int main(void)
   uint16_t speed = 0;
   uint16_t rpm = 0;
   uint8_t fuel_level = 100;
+  int orientation_route=1;
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -215,7 +222,76 @@ int main(void)
 
 
   while (1){
-	 controle_direction();
+      HAL_Delay(10);
+      HAL_ADC_Start_IT(&hadc1);
+
+      //sortir du parking
+      if (park.middle_left > 0 && park.middle_right > 0){
+          if (vitesse < 50){
+              CAN_send_move_car(0x20, 0x00, 0x00);
+          }
+          else{
+              CAN_send_move_car(0x00, 0x32, 0x00);
+          }
+      }
+
+
+      //plus sur le parking
+      if (park.middle_left == 0 && park.middle_right == 0){
+          //on se rapproche du mur
+          if (orientation_route==1){
+        	  while(park.full_left<30){
+        		  CAN_send_move_car(0x20, 0x00, 0x15);
+        		  HAL_Delay(100);
+        	  }
+        	  orientation_route=0;
+          }
+
+          else {
+
+				  if (road.full_right<35){
+					  if (vitesse<50){
+						  CAN_send_move_car(0x20, 0x00, 0x15);
+					  }
+
+					  else {
+						  CAN_send_move_car(0x00, 0x32, 0x15);
+					  }
+
+				  }
+
+				  if (road.full_left>95){
+
+					  if (vitesse<50){
+						  CAN_send_move_car(0x20, 0x00, 0xC0);
+					  }
+
+					  else {
+						  CAN_send_move_car(0x00, 0x32, 0xC0);
+					  }
+
+				  }
+
+
+				  else{
+
+					  if (vitesse<50){
+						  CAN_send_move_car(0x20, 0x00, 0x00);
+					  }
+
+					  else {
+						  CAN_send_move_car(0x00, 0x00, 0x00);
+					  }
+
+				  }
+				  HAL_Delay(100);
+
+          }
+      }
+  }
+}
+
+
 
 
 
@@ -231,9 +307,9 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-  }
+
   /* USER CODE END 3 */
-}
+
 
 /**
   * @brief System Clock Configuration
