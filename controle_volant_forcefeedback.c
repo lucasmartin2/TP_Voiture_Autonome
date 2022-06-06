@@ -41,7 +41,8 @@
 
 
 /* Default values for the options */
-#define DEFAULT_DEVICE_NAME "/dev/input/event14"  //Le choix de l'event dépend des autorisations que l'on a sur ceux-ci.
+#define DEFAULT_DEVICE_NAME "/dev/input/event6"
+//Le choix de l'event dépend des autorisations que l'on a sur ceux-ci.
 #define DEFAULT_UPDATE_RATE      25.0
 #define DEFAULT_MOTION_FREQUENCY  0.1
 #define DEFAULT_MOTION_AMPLITUDE  1.0
@@ -265,169 +266,270 @@ int main()
     les deux phares*/
     int etat_cligno=0;
     int etat_feux=0;
-
-	double time,position,center,force; //initialisatiuon des valeurs qui serviront au calcul du retour de force
-
+    int consigne_direction = 0;
+    int autonome = 1;
+    int auifg = 1;
+	double time,position,center,force,nombre_tours; //initialisatiuon des valeurs qui serviront au calcul du retour de force
+    
 
 	/* Initialize device, create constant force effect */
 	init_device();
 
 	/* For ever */
 	while(1) {
+        if (autonome == 1)
+        {
+            /* Calculate spring force */
+            force = 1*( center - position ) * spring_strength;
+            if (force >  1.0) force =  1.0;
+            if (force < -1.0) force = -1.0;
 
-		
-		center = 0;//On place le centre du retour de force à 0. Le volant aura pour consigne de toujours revenir au centre
+            /* Set force and ask for joystick position */
+            struct input_event event;
 
-		/* Calculate spring force */
-		force = 4*( center - position ) * spring_strength;
-		if (force >  1.0) force =  1.0;
-		if (force < -1.0) force = -1.0;
-
-		/* Set force and ask for joystick position */
-		struct input_event event;
-
-        /* Delete effect */
-        if (stop_and_play && effect.id!=-1) {
-            if (ioctl(device_handle,EVIOCRMFF,effect.id)<0) {
-                fprintf(stderr,"ERROR: removing effect failed (%s) [%s:%d]\n",
-                        strerror(errno),__FILE__,__LINE__);
-                exit(1);
+            /* Delete effect */
+            if (stop_and_play && effect.id!=-1) {
+                if (ioctl(device_handle,EVIOCRMFF,effect.id)<0) {
+                    fprintf(stderr,"ERROR: removing effect failed (%s) [%s:%d]\n",
+                            strerror(errno),__FILE__,__LINE__);
+                    exit(1);
+                }
+                effect.id=-1;
             }
-            effect.id=-1;
-        }
 
-        /* Set force */
-        if (force>1.0) force=1.0;
-        else if (force<-1.0) force=-1.0;
-        effect.u.constant.level=(short)(force*32767.0);
-        effect.direction=0xC000;
-        effect.u.constant.envelope.attack_level=(short)(force*32767.0); /* this one counts! */
-        effect.u.constant.envelope.fade_level=(short)(force*32767.0); /* only to be safe */
+            /* Set force */
+            if (force>1.0) force=1.0;
+            else if (force<-1.0) force=-1.0;
+            effect.u.constant.level=(short)(force*31500.0);
+            effect.direction=0xC000;
+            effect.u.constant.envelope.attack_level=(short)(force*10000.0); /* this one counts! */
+            effect.u.constant.envelope.fade_level=(short)(force*10000.0); /* only to be safe */
 
-        /* Upload effect */
-        if (ioctl(device_handle,EVIOCSFF,&effect)<0) {
-            perror("upload effect");
-            /* We do not exit here. Indeed, too frequent updates may be
-            * refused, but that is not a fatal error */
-        }
-
-        /* Start effect */
-        if (stop_and_play && effect.id!=-1) {
-            memset(&event,0,sizeof(event));
-            event.type=EV_FF;
-            event.code=effect.id;
-            event.value=1;
-            if (write(device_handle,&event,sizeof(event))!=sizeof(event)) {
-                fprintf(stderr,"ERROR: re-starting effect failed (%s) [%s:%d]\n",
-                        strerror(errno),__FILE__,__LINE__);
-                exit(1);
+            /* Upload effect */
+            if (ioctl(device_handle,EVIOCSFF,&effect)<0) {
+                perror("upload effect");
+                /* We do not exit here. Indeed, too frequent updates may be
+                * refused, but that is not a fatal error */
             }
-        }
 
-        /* Get events */
-        //Boucle où on lit les valeurs récupérer sur le port USB du volant/pédalier
-        while (read(device_handle,&event,sizeof(event))==sizeof(event)) {
-            if (event.type==EV_ABS && event.code==axis_code) {
-
-                //Affectation de la position entre -1 et 1 servant à calculer la force à appliquer par le moteur du volant
-                position=((double)((event.value)-axis_min))*2.0/(axis_max-axis_min)-1.0;
-                if (position>1.0) position=1.0;
-                else if (position<-1.0) position=-1.0;
+            /* Start effect */
+            if (stop_and_play && effect.id!=-1) {
+                memset(&event,0,sizeof(event));
+                event.type=EV_FF;
+                event.code=effect.id;
+                event.value=1;
+                if (write(device_handle,&event,sizeof(event))!=sizeof(event)) {
+                    fprintf(stderr,"ERROR: re-starting effect failed (%s) [%s:%d]\n",
+                            strerror(errno),__FILE__,__LINE__);
+                    exit(1);
+                }
             }
-            printf("type:%d\r\n",event.type);
-            printf("code:%d\r\n\n",event.code);
 
-            //Cas où l'on "regarde" le volant
-            if (event.type==EV_ABS && event.code==0){
-                frame.can_id = 0x321;//définition de l'Id de la frame qui va être envoyé
-                frame.can_dlc = 3;
-                printf("volant\r\n");
-                printf("value:%d\r\n",event.value);               
+            
+            nbytes = read(s, &frame, sizeof(struct can_frame));
+                
 
-                //Si le volant dépasse la moitié des valeurs possibles c'est à dire s'il est à droite     
-                if (event.value>0x7FFF){
 
-                    /*on code la valeur récupérée entre 0xFF(un incrément à droite) et 0x9C(tout à droite) pour que cela
-                    corresponde aux valeurs possibbles qui sont prises par le programme avsim 2D*/
-                    float coef=(((float)(event.value-0x7FFF))/((float)0x7FFF));
-                    signed char verif = (- coef*100);
-                    if (verif<-100){
-                        verif=-100;
-                    }
-                    frame.data[2]=(unsigned char)verif;
+            if (nbytes < 0) {
+                perror("Read");
+                return 1;
+            }
+
+            
+            
+
+            if (frame.can_id == (0x321))
+            {
+                if (frame.data[2]<=0x64){
+                    consigne_direction=0x7FFF-((float)frame.data[2]/100.0*0x7FFF);
+                    center = ((double)((consigne_direction)-axis_min))*2.0/(axis_max-axis_min)-1.0;
                     
                 }
-
-                //Si le volant est inférieur à la moitié des valeurs possibles c'est à dire s'il est à gauche     
-                else if (event.value<0x7FFF){
-
-                    /*on code la valeur récupérée entre 0x00(un incrément à gauche) et 0x64(tout à gauche) pour que cela
-                    corresponde aux valeurs possibbles qui sont prises par le programme avsim 2D*/
-                    float coef = 1-(((float)event.value)/((float)0x7FFF));
-                    frame.data[2]=coef*100;
-                    if (frame.data[2]>100){
-                        frame.data[2]=100;
-                    }
-                }
-
-                //envoi de la frame sur le vcan0
-                if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                    perror("Write");
-                return 1;
-                }
-                printf("value:%d\r\n\n",event.value);     
-                printf("code:%d",frame.data[2]);
-            }
-            
-
-
-            //event.code=2 correspond à la pédale d'accélérateur
-            if (event.type=EV_ABS) {
-                if (event.code==2){
-                    frame.can_id = 0x321 ;
-                    frame.can_dlc = 3;
-                    printf("Accélération\r\n");
-
-                    //On convertit la valeur lue entre 0 et 100
-                    float acc=(((float)event.value)/255)*100;
-
-                    frame.data[0]=100-(int)(acc); /*On soustrait la valeur calculée à 100 pour envoyer la frame car 
-                    le calibrage est telle que lorsque l'on appuie pas sur la pédale,la valeur renvoyée par celle ci est 255*/
-
-                    //envoi de la frame
-                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                        perror("Write");
-                    return 1;
-                    }
-                
-                }
-            
-
-                //event.code = 5 correspond à la pédale de frein
-                if (event.code==5){  
-                    frame.can_id = 0x321 ;
-                    frame.can_dlc = 3;  
-                    printf("Freins\r\n");
-
-                    //On convertit la valeur lue entre 0 et 100
-                    float frein=(((float)event.value)/255)*100;               
-
-                    frame.data[1]=100-(int)(frein);/*On soustrait la valeur calculée à 100 pour envoyer la frame car 
-                    le calibrage est telle que lorsque l'on appuie pas sur la pédale,la valeur renvoyée par celle ci est 255*/
-                
-                    //envoi de la frame
-                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                        perror("Write");
-                    return 1;
-                    }
+                if (frame.data[2]>=0x9C){
+                    consigne_direction=((float)(0xFF-frame.data[2])/100.0*0x7FFF)+0x7FFF;
+                    center = ((double)((consigne_direction)-axis_min))*2.0/(axis_max-axis_min)-1.0;
+                    
                 }
             }
+            
+            while (read(device_handle,&event,sizeof(event))==sizeof(event)) {
+                if (event.type==EV_ABS && event.code==axis_code) {
+                    //Affectation de la position entre -1 et 1 servant à calculer la force à appliquer par le moteur du volant
+                    position=((double)((event.value)-axis_min))*2.0/(axis_max-axis_min)-1.0;
+                    if (position>1.0) position=1.0;
+                    else if (position<-1.0) position=-1.0;
+                    printf("position :%lf\n\n",position);
+                    //printf("center :%lf",center);
 
-
+                }   
+            }
            
+    
+        }
+
+
+
+
+
+
+
+        if (autonome==0)
+        {
+            
+            center = 0;//On place le centre du retour de force à 0. Le volant aura pour consigne de toujours revenir au centre
+
+            /* Calculate spring force */
+            force = 1*( center - position ) * spring_strength;
+            if (force >  1.0) force =  1.0;
+            if (force < -1.0) force = -1.0;
+
+            /* Set force and ask for joystick position */
+            struct input_event event;
+
+            /* Delete effect */
+            if (stop_and_play && effect.id!=-1) {
+                if (ioctl(device_handle,EVIOCRMFF,effect.id)<0) {
+                    fprintf(stderr,"ERROR: removing effect failed (%s) [%s:%d]\n",
+                            strerror(errno),__FILE__,__LINE__);
+                    exit(1);
+                }
+                effect.id=-1;
+            }
+
+            /* Set force */
+            if (force>1.0) force=1.0;
+            else if (force<-1.0) force=-1.0;
+            effect.u.constant.level=(short)(force*31500.0);
+            effect.direction=0xC000;
+            effect.u.constant.envelope.attack_level=(short)(force*31500.0); /* this one counts! */
+            effect.u.constant.envelope.fade_level=(short)(force*31500.0); /* only to be safe */
+
+            /* Upload effect */
+            if (ioctl(device_handle,EVIOCSFF,&effect)<0) {
+                perror("upload effect");
+                /* We do not exit here. Indeed, too frequent updates may be
+                * refused, but that is not a fatal error */
+            }
+
+            /* Start effect */
+            if (stop_and_play && effect.id!=-1) {
+                memset(&event,0,sizeof(event));
+                event.type=EV_FF;
+                event.code=effect.id;
+                event.value=1;
+                if (write(device_handle,&event,sizeof(event))!=sizeof(event)) {
+                    fprintf(stderr,"ERROR: re-starting effect failed (%s) [%s:%d]\n",
+                            strerror(errno),__FILE__,__LINE__);
+                    exit(1);
+                }
+            }
+
+            /* Get events */
+            //Boucle où on lit les valeurs récupérer sur le port USB du volant/pédalier
+            while (read(device_handle,&event,sizeof(event))==sizeof(event)) {
+                if (event.type==EV_ABS && event.code==axis_code) {
+
+                    //Affectation de la position entre -1 et 1 servant à calculer la force à appliquer par le moteur du volant
+                    position=((double)((event.value)-axis_min))*2.0/(axis_max-axis_min)-1.0;
+                    if (position>1.0) position=1.0;
+                    else if (position<-1.0) position=-1.0;
+                }
+                printf("type:%d\r\n",event.type);
+                printf("code:%d\r\n\n",event.code);
+                printf("value :%d\r\n\n",event.value);
+
+                //Cas où l'on "regarde" le volant
+                if (event.type==EV_ABS && event.code==0){
+                    frame.can_id = 0x321;//définition de l'Id de la frame qui va être envoyé
+                    frame.can_dlc = 3;
+                    printf("volant\r\n");
+                    printf("value:%d\r\n",event.value);               
+
+                    //Si le volant dépasse la moitié des valeurs possibles c'est à dire s'il est à droite     
+                    if (event.value>0x7FFF){
+
+                        /*on code la valeur récupérée entre 0xFF(un incrément à droite) et 0x9C(tout à droite) pour que cela
+                        corresponde aux valeurs possibbles qui sont prises par le programme avsim 2D*/
+                        float coef=(((float)(event.value-0x7FFF))/((float)0x7FFF));
+                        signed char verif = (- coef*100);
+                        if (verif<-100){
+                            verif=-100;
+                        }
+                        frame.data[2]=(unsigned char)verif;
+                        
+                    }
+
+                    //Si le volant est inférieur à la moitié des valeurs possibles c'est à dire s'il est à gauche     
+                    else if (event.value<0x7FFF){
+
+                        /*on code la valeur récupérée entre 0x00(un incrément à gauche) et 0x64(tout à gauche) pour que cela
+                        corresponde aux valeurs possibbles qui sont prises par le programme avsim 2D*/
+                        float coef = 1-(((float)event.value)/((float)0x7FFF));
+                        frame.data[2]=coef*100;
+                        if (frame.data[2]>100){
+                            frame.data[2]=100;
+                        }
+                    }
+
+                    //envoi de la frame sur le vcan0
+                    if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
+                    printf("value:%d\r\n\n",event.value);     
+                    printf("code:%d",frame.data[2]);
+                }
+                
+
+
+                //event.code=2 correspond à la pédale d'accélérateur
+                if (event.type=EV_ABS) {
+                    if (event.code==2){
+                        frame.can_id = 0x321 ;
+                        frame.can_dlc = 3;
+                        printf("Accélération\r\n");
+                        printf("value : %d",event.value);
+
+                        //On convertit la valeur lue entre 0 et 100
+                        float acc=(((float)event.value)/1024)*100;
+
+                        frame.data[0]=100-(int)(acc); /*On soustrait la valeur calculée à 100 pour envoyer la frame car 
+                        le calibrage est telle que lorsque l'on appuie pas sur la pédale,la valeur renvoyée par celle ci est 255*/
+
+                        //envoi de la frame
+                        if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                            perror("Write");
+                        return 1;
+                        }
+                    
+                    }
+                
+
+                    //event.code = 5 correspond à la pédale de frein
+                    if (event.code==5){  
+                        frame.can_id = 0x321 ;
+                        frame.can_dlc = 3;  
+                        printf("Freins\r\n");
+
+                        //On convertit la valeur lue entre 0 et 100
+                        float frein=(((float)event.value)/1024)*100;               
+
+                        frame.data[1]=100-(int)(frein);/*On soustrait la valeur calculée à 100 pour envoyer la frame car 
+                        le calibrage est telle que lorsque l'on appuie pas sur la pédale,la valeur renvoyée par celle ci est 255*/
+                    
+                        //envoi de la frame
+                        if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                            perror("Write");
+                        return 1;
+                        }
+                    }
+                }
+
+
+            
                 /*event.code=290 correspond à la touche rond. On a decidé que cette touche allumerait le clignotant droit
                 event.value=1 signifie que l'on a appuyé sur la touche*/
-                if (event.value==1 && event.code==290){ 
+                if (event.value==1 && event.code==292){ 
 
                     frame_light.can_id = 0x123;//Id de la frame sur laquelle il y a la valeur des clignotants
                     frame_light.can_dlc = 2;  
@@ -453,11 +555,11 @@ int main()
                     return 1;
                     }
                 }
-                
-                
+                    
+                    
 
                 //event.code=289 correspond à la touche carrée. On a decidé que cette touche allumerait le clignotant gauche
-                if (event.value==1 && event.code==289){ 
+                if (event.value==1 && event.code==291){ 
                     frame_light.can_id = 0x123;
                     frame_light.can_dlc = 2;  
                     printf("Cligno gauche\r\n");
@@ -484,7 +586,7 @@ int main()
 
 
                 //event.code=291 correspond à la touche triangle. On a decidé que cette touche allumerait les warnings
-                if (event.value==1 && event.code==291){ 
+                if (event.value==1 && event.code==290){ 
                     frame_light.can_id = 0x123;
                     frame_light.can_dlc = 2;  
                     
@@ -509,58 +611,60 @@ int main()
                 }
 
 
-            //event.code=708 correspond à la touche "-". On a decidé que cette touche allumerait les feux de croisement
-            if (event.value==1 && event.code==708){ 
-                frame_light.can_id = 0x123;//Id de la frame sur laquelle il y a la valeur des phares
-                frame_light.can_dlc = 2;  
+                //event.code=708 correspond à la touche "-". On a decidé que cette touche allumerait les feux de croisement
+                if (event.value==1 && event.code==17){ 
+                    frame_light.can_id = 0x123;//Id de la frame sur laquelle il y a la valeur des phares
+                    frame_light.can_dlc = 2;  
 
-                //Si etat_feux est différent de 1 c'est à dire si les feux de croisement ne sont pas allumés
-                if (etat_feux!=1){
-                    frame_light.data[0]=0x01;//on allume les feux de croisement
-                    etat_feux=1;//on affecte etat_feux à 1
+                    //Si etat_feux est différent de 1 c'est à dire si les feux de croisement ne sont pas allumés
+                    if (etat_feux!=1){
+                        frame_light.data[0]=0x01;//on allume les feux de croisement
+                        etat_feux=1;//on affecte etat_feux à 1
+                    }
+
+
+                    /*Si etat_feux égal à 1, alors cela signifie que les feux de croisement sont allumés et que l'on veut 
+                    cette fois-ci les éteindre*/
+                    else{
+                        frame_light.data[0]=0x00;
+                        etat_feux=0;
+                    }
+
+                    //envoi de la frame
+                    if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
                 }
 
 
-                /*Si etat_feux égal à 1, alors cela signifie que les feux de croisement sont allumés et que l'on veut 
-                cette fois-ci les éteindre*/
-                else{
-                    frame_light.data[0]=0x00;
-                    etat_feux=0;
-                }
+                //event.code=709 correspond à la touche "+". On a decidé que cette touche allumerait les feux de route
+                if (event.value==-1 && event.code==17){ 
+                    frame_light.can_id = 0x123;
+                    frame_light.can_dlc = 2; 
 
-                //envoi de la frame
-                if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                    perror("Write");
-                return 1;
+                    //Si etat_feux est différent de 2 c'est à dire si les feux de route ne sont pas allumés 
+                    if (etat_feux!=2){
+                        frame_light.data[0]=0x02;//on allume les feux de route
+                        etat_feux=2;
+                    }
+
+                    /*Si etat_feux égal à 2, alors cela signifie que les feux de route sont allumés et que l'on veut 
+                    cette fois-ci les éteindre*/
+                    else{
+                        frame_light.data[0]=0x00;
+                        etat_feux=0;
+                    }
+
+                    //envoi de la frame
+                    if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
                 }
             }
 
-
-            //event.code=709 correspond à la touche "+". On a decidé que cette touche allumerait les feux de route
-            if (event.value==1 && event.code==707){ 
-                frame_light.can_id = 0x123;
-                frame_light.can_dlc = 2; 
-
-                //Si etat_feux est différent de 2 c'est à dire si les feux de route ne sont pas allumés 
-                if (etat_feux!=2){
-                    frame_light.data[0]=0x02;//on allume les feux de route
-                    etat_feux=2;
-                }
-
-                /*Si etat_feux égal à 2, alors cela signifie que les feux de route sont allumés et que l'on veut 
-                cette fois-ci les éteindre*/
-                else{
-                    frame_light.data[0]=0x00;
-                    etat_feux=0;
-                }
-
-                //envoi de la frame
-                if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                    perror("Write");
-                return 1;
-                }
-            }
-            
+		  
         }
 
 		/* Next time... */
