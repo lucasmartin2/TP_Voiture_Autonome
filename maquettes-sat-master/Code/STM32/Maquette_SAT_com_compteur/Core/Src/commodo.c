@@ -124,10 +124,10 @@ void update_commodo_cmd(ADC_HandleTypeDef* hadc)
 	if( n & 0b00001000 ) beam_state = low_beam_on;
 	if( n & 0b00000100 ) beam_state = high_beam_on;
 
-	set_blink_cmd(blink_state);
-	set_beam_cmd(beam_state);
+	//set_blink_cmd(blink_state);
+	//set_beam_cmd(beam_state);
 
-	CAN_send_lightings();
+	//CAN_send_lightings();
 
 
 }

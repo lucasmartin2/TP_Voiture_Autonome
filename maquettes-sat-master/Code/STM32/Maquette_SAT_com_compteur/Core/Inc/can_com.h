@@ -11,6 +11,7 @@
 #include "can.h"
 
 enum {
+	e_CAN_AUTONOME =0x124,
 	e_CAN_LIGHTINGS = 	0x123,
 	e_CAN_MOTOR =  		0x0000000C06,
 	e_CAN_SPEED = 		0x0000000C07,

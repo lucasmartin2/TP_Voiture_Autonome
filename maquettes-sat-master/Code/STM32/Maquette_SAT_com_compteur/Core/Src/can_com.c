@@ -16,6 +16,7 @@ uint32_t              TxMailbox1;
 uint32_t              TxMailbox2;
 HAL_StatusTypeDef 	  status;
 
+static void autonomie(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData);
 static void lightings(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData);
 static void motor(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData);
 static void speed(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData);
@@ -113,6 +114,7 @@ void CAN_COM_Map(CAN_HandleTypeDef *hcan)
 
 	switch(id)
 	{
+		case e_CAN_AUTONOME: 	autonomie	(RxHeader, RxData); 		break;
 		case e_CAN_LIGHTINGS: 	lightings	(RxHeader, RxData); 		break;
 		case e_CAN_MOTOR:		motor		(RxHeader, RxData); 		break;
 		case e_CAN_SPEED:		speed		(RxHeader, RxData); 		break;
@@ -140,7 +142,7 @@ void CAN_send_lightings(void)
 	enum Beam_state beam_cmd;
 	CAN_TxHeaderTypeDef   TxHeader;
 	uint8_t               TxData[8];
-	set_blink_cmd(right_blink_on);
+	//set_blink_cmd(right_blink_on);
 	blink_cmd = get_blink_cmd();
 	beam_cmd = get_beam_cmd();
 
@@ -260,6 +262,22 @@ static void motor(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)
 	{
 		uint16_t h = RxData[1];
 		set_rpm( ((h<<8)&0xFF00) | RxData[0]);
+	}
+}
+
+/*
+ * @brief : Set motor speed (rpm) according to frame data
+ * @param[in] RxHeader, *RxData
+ * 				CAN Rx Header containing DLC, ID, ...
+ * 				CAN Data pointer
+ */
+
+int autonome=1;
+static void autonomie(CAN_RxHeaderTypeDef RxHeader, uint8_t *RxData)
+{
+	if(RxHeader.DLC >= 1)
+	{
+		autonome=RxData[0];
 	}
 }
 

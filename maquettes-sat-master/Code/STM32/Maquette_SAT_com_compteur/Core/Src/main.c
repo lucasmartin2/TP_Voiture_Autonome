@@ -36,7 +36,7 @@
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
 
-
+extern int autonome;
 extern capteur road;
 extern capteur stop;
 extern capteur yield;
@@ -126,7 +126,9 @@ int main(void)
   uint16_t speed = 0;
   uint16_t rpm = 0;
   uint8_t fuel_level = 100;
-  int orientation_route=1;
+  int arret=0;
+
+
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -181,7 +183,7 @@ int main(void)
   set_rpm(0);
   set_gear(1);
   set_fuel_level(10);
-  /*set_blink_state(left_blink_on);
+  /*set_blink_state(blink_off);
   HAL_Delay(2000);
   set_blink_state(right_blink_on);
   HAL_Delay(2000);
@@ -222,87 +224,49 @@ int main(void)
 
 
   while (1){
-      HAL_Delay(10);
+      HAL_Delay(100);
       HAL_ADC_Start_IT(&hadc1);
 
-      //sortir du parking
-      if (park.middle_left > 0 && park.middle_right > 0){
-          if (vitesse < 50){
-              CAN_send_move_car(0x20, 0x00, 0x00);
-          }
-          else{
-              CAN_send_move_car(0x00, 0x32, 0x00);
-          }
+
+      if(autonome==1){
+		  int road_orientation = 0.1*(float)((road.full_left+3*road.left)-(road.full_right+3*road.right+90));
+
+
+		  if(road_orientation > 100) road_orientation = 100;
+		  if(road_orientation < -100) road_orientation = -100;
+
+		  int vitesse_max=50;
+		  if((crossing.middle_right+crossing.middle_right>10) || (yield.middle_right+yield.middle_right>10)) vitesse_max=30;
+
+		  char throttle = 0;
+		  char brake=0x32;
+		  if(vitesse<vitesse_max) throttle = 0x32, brake=0x00;
+
+
+		  if(((stop.middle_left+stop.middle_right)>12) && (arret=0)){
+			throttle=0x00;
+			brake=0x64;
+			arret=1;
+			HAL_Delay(3000);
+		  }
+
+		  else{
+			  arret=0;
+		  }
+
+		  set_blink_cmd(blink_off);
+		  if(road_orientation<-2){
+			  set_blink_cmd(right_blink_on);
+		  }
+
+		  if(road_orientation>2){
+			  set_blink_cmd(right_blink_on);
+		  }
+		  CAN_send_lightings();
+		  CAN_send_move_car(throttle, brake, (signed char)road_orientation);
       }
-
-
-      //plus sur le parking
-      if (park.middle_left == 0 && park.middle_right == 0){
-          //on se rapproche du mur
-          if (orientation_route==1){
-        	  while(park.full_left<30){
-        		  CAN_send_move_car(0x20, 0x00, 0x15);
-        		  HAL_Delay(100);
-        	  }
-        	  orientation_route=0;
-          }
-
-          else {
-
-				  if (road.full_right<35){
-					  if (vitesse<50){
-						  CAN_send_move_car(0x20, 0x00, 0x15);
-					  }
-
-					  else {
-						  CAN_send_move_car(0x00, 0x32, 0x15);
-					  }
-
-				  }
-
-				  if (road.full_left>95){
-
-					  if (vitesse<50){
-						  CAN_send_move_car(0x20, 0x00, 0xC0);
-					  }
-
-					  else {
-						  CAN_send_move_car(0x00, 0x32, 0xC0);
-					  }
-
-				  }
-
-
-				  else{
-
-					  if (vitesse<50){
-						  CAN_send_move_car(0x20, 0x00, 0x00);
-					  }
-
-					  else {
-						  CAN_send_move_car(0x00, 0x00, 0x00);
-					  }
-
-				  }
-				  HAL_Delay(100);
-
-          }
-      }
+  	}
   }
-}
-
-
-
-
-
-
-	  /*CAN_send_move_car(0x30, 0x00, 0x00);
-      HAL_Delay(11000);
-	  CAN_send_move_car(0x25, 0x00, 0x32);
-      HAL_Delay(1300);
-	  CAN_send_move_car(0x00, 0x64, 0x00);
-      HAL_Delay(20000);
-      HAL_ADC_Start_IT(&hadc1);*/
 
     /* USER CODE END WHILE */
 
