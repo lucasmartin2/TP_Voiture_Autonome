@@ -20,7 +20,10 @@ Découverte des différentes fonctionnalités fournises par la STM32 et réalisa
 
 Nous avons commencé à implémenter les fonctions néccéssaires au déplacement autonomes de la voiture (récupérations des données des capteurs, algorithme du comportement de la voiture suivant son environnement, envoyer des consignes à la voiture...).
 
-# Description de l'algo
+# Architecture du projet
+
+![architecture](architecture.png)
+
 # Vidéo de présentation
 # Liste des dépendances et pré-requis
 # Procédure de mise en route
