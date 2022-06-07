@@ -268,8 +268,8 @@ int main()
     int etat_feux=0;
     double consigne_direction = 0.0;
     double old;
-    int autonome = 1;
-    int auifg = 1;
+    int autonome = 0;
+    int previous=0;
 	double time,position,center,force,nombre_tours; //initialisatiuon des valeurs qui serviront au calcul du retour de force
     
     //variables
@@ -404,7 +404,7 @@ int main()
             center = 0;//On place le centre du retour de force à 0. Le volant aura pour consigne de toujours revenir au centre
 
             /* Calculate spring force */
-            force = 1*( center - position ) * spring_strength;
+            force = 3*( center - position ) * spring_strength;
             if (force >  1.0) force =  1.0;
             if (force < -1.0) force = -1.0;
 
@@ -551,34 +551,39 @@ int main()
                 }
 
 
-            
+
                 /*event.code=290 correspond à la touche rond. On a decidé que cette touche allumerait le clignotant droit
                 event.value=1 signifie que l'on a appuyé sur la touche*/
-                if (event.value==1 && event.code==290){ 
+                if (event.code==290){ 
 
-                    frame_light.can_id = 0x123;//Id de la frame sur laquelle il y a la valeur des clignotants
-                    frame_light.can_dlc = 2;  
+                    if (event.value==1){
 
-                    printf("Cligno droite\r\n");
-                    //Si etat_cligno est différent de 1 c'est à dire si le clignotant droit n'est pas allumé
-                    if (etat_cligno!=1){
-                        frame_light.data[1]=0x01;//on allume le clignotant droit
-                        etat_cligno=1;//on met etat_cligno à 1
+
+                        frame_light.can_id = 0x123;//Id de la frame sur laquelle il y a la valeur des clignotants
+                        frame_light.can_dlc = 2;  
+
+                        printf("Cligno droite\r\n");
+                        //Si etat_cligno est différent de 1 c'est à dire si le clignotant droit n'est pas allumé
+                        if (etat_cligno!=1 && previous==0){
+                            frame_light.data[1]=0x01;//on allume le clignotant droit
+                            etat_cligno=1;//on met etat_cligno à 1
+                        }
+
+                        /*Si etat cligno égal à 1, alors cela signifie que le clignotant droit est allumée et que l'on veut 
+                        cette fois-ci l'éteindre*/
+                        else{
+                            frame_light.data[1]=0x00;//on éteint le clignotant droit.
+                            etat_cligno=0;//on remet etat_cligno à 0
+                        }
+
+
+                        //envoi de la frame
+                        if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                            perror("Write");
+                        return 1;
+                        }
                     }
-
-                    /*Si etat cligno égal à 1, alors cela signifie que le clignotant droit est allumée et que l'on veut 
-                    cette fois-ci l'éteindre*/
-                    else{
-                        frame_light.data[1]=0x00;//on éteint le clignotant droit.
-                        etat_cligno=0;//on remet etat_cligno à 0
-                    }
-
-
-                    //envoi de la frame
-                    if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
-                        perror("Write");
-                    return 1;
-                    }
+                    previous=event.value;
                 }
                     
                     
