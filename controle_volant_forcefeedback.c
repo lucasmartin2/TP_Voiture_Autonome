@@ -38,7 +38,7 @@
 #include <time.h>
 
 #include "bitmaskros.h"
-
+#include <poll.h>
 
 /* Default values for the options */
 #define DEFAULT_DEVICE_NAME "/dev/input/event14"
@@ -266,26 +266,49 @@ int main()
     les deux phares*/
     int etat_cligno=0;
     int etat_feux=0;
-    int consigne_direction = 0;
+    double consigne_direction = 0.0;
+    double old;
     int autonome = 1;
     int auifg = 1;
 	double time,position,center,force,nombre_tours; //initialisatiuon des valeurs qui serviront au calcul du retour de force
     
-
+    //variables
+    double timout = 0.1;
+    struct pollfd p[1];
+    int t;
 	/* Initialize device, create constant force effect */
 	init_device();
+
+  
 
 	/* For ever */
 	while(1) {
         if (autonome == 1)
         {   
-            nbytes = read(s, &frame, sizeof(struct can_frame));
-   
+            
+            if (timout>0){
+                fcntl(s,F_SETFL,O_NONBLOCK);
+                p[0].fd = s;
+                p[0].events = POLLIN;
+                t = poll(p,1,timout);
+            }
 
-            if (nbytes < 0) {
+            struct can_filter rfilter[1];
+
+            /*condition de "filtrage"*/
+            rfilter[0].can_id   = 0x321;
+            rfilter[0].can_mask = 0xFFF; /*on veut laisser passer uniquement les ID de 0x100 à Ox1FF. 
+                                        /on utilise donc le masque 0xF00*/
+
+            setsockopt(s, SOL_CAN_RAW, CAN_RAW_FILTER, &rfilter, sizeof(rfilter));
+
+            nbytes = read(s, &frame, sizeof(struct can_frame));
+            printf("frame : %d, %d, %d\n\n",frame.data[0],frame.data[1],frame.data[2]);
+
+            /*if (nbytes < 0) {
                 perror("Read");
                 return 1;
-            }
+            }/*
             /* Calculate spring force */
             force = 5*( center - position ) * spring_strength;
             if (force >  1.0) force =  1.0;
@@ -341,12 +364,16 @@ int main()
                 if (frame.data[2]<=0x64){
                     consigne_direction=0x7FFF-((float)frame.data[2]/100.0*0x7FFF);
                     center = ((double)((consigne_direction)-axis_min))*2.0/(axis_max-axis_min)-1.0;
+                    old = consigne_direction;
                     
                 }
                 if (frame.data[2]>=0x9C){
                     consigne_direction=((float)(0xFF-frame.data[2])/100.0*0x7FFF)+0x7FFF;
                     center = ((double)((consigne_direction)-axis_min))*2.0/(axis_max-axis_min)-1.0;
-                    
+                    old = consigne_direction;                    
+                }
+                else{
+                    consigne_direction = old;
                 }
             }
             
