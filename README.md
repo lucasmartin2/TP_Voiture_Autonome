@@ -27,3 +27,15 @@ Nous avons commencé à implémenter les fonctions néccéssaires au déplacemen
 # Vidéo de présentation
 # Liste des dépendances et pré-requis
 # Procédure de mise en route
+
+Mise en route coté STM32 :
+
+- Se placer dans l'environnement virtuel  
+- Ouvrir le .project permettant de lancer le projet sur l'IDE stm32Cube  
+-  Mettre la carte sous tension et brancher la carte Nucléo en USB au PC  
+- Dans stm32CubeIDE cliquer sur le bouton play pour charger le programme dans la carte  
+- Dans un terminal entrer les lignes suivantes :   
+  sudo slcand -o -s6 -t hw -S 3000000 /dev/serial/by-id/usb-Protofusion_Labs_**************** can0  
+  sudo ip link set up can0  
+- Placer dans tmp/avsim2D/ le fichier config.yaml  
+- Lancer le simulateur avsim2D  
