@@ -355,9 +355,7 @@ int main()
                 }
             }
 
-            
-           
-
+        
 
             if (frame.can_id == (0x321))
             {
@@ -387,6 +385,16 @@ int main()
                     printf("center :%lf",center);
 
                 }   
+                if (event.value == 0 && event.code == 288){
+                    frame_light.can_id= 0x124;
+                    frame_light.can_dlc = 1;
+                    frame_light.data[0]=0x00;
+                    autonome = 0;
+                    if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
+                }
             }
            
     
@@ -551,7 +559,16 @@ int main()
                 }
 
 
-
+                if (event.value == 1 && event.code == 288){
+                    frame_light.can_id= 0x124;
+                    frame_light.can_dlc = 1;
+                    frame_light.data[0]=0x01;
+                    autonome = 1;
+                    if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
+                        perror("Write");
+                    return 1;
+                    }
+                }
                 /*event.code=290 correspond à la touche rond. On a decidé que cette touche allumerait le clignotant droit
                 event.value=1 signifie que l'on a appuyé sur la touche*/
                 if (event.code==290){ 
