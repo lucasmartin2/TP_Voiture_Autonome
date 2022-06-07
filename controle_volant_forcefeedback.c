@@ -212,7 +212,7 @@ int main()
         return 1;
     }
 
-    strcpy(ifr.ifr_name, "can0" );
+    strcpy(ifr.ifr_name, "vcan0" );
     ioctl(s, SIOCGIFINDEX, &ifr);
 
     memset(&addr, 0, sizeof(addr));
@@ -268,7 +268,7 @@ int main()
     int etat_feux=0;
     double consigne_direction = 0.0;
     double old;
-    int autonome = 1;
+    int autonome = 0;
     int auifg = 1;
 	double time,position,center,force,nombre_tours; //initialisatiuon des valeurs qui serviront au calcul du retour de force
     
