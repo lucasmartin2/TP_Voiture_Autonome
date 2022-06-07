@@ -41,7 +41,7 @@
 
 
 /* Default values for the options */
-#define DEFAULT_DEVICE_NAME "/dev/input/event6"
+#define DEFAULT_DEVICE_NAME "/dev/input/event14"
 //Le choix de l'event dépend des autorisations que l'on a sur ceux-ci.
 #define DEFAULT_UPDATE_RATE      25.0
 #define DEFAULT_MOTION_FREQUENCY  0.1
@@ -212,7 +212,7 @@ int main()
         return 1;
     }
 
-    strcpy(ifr.ifr_name, "vcan0" );
+    strcpy(ifr.ifr_name, "can0" );
     ioctl(s, SIOCGIFINDEX, &ifr);
 
     memset(&addr, 0, sizeof(addr));
@@ -278,9 +278,16 @@ int main()
 	/* For ever */
 	while(1) {
         if (autonome == 1)
-        {
+        {   
+            nbytes = read(s, &frame, sizeof(struct can_frame));
+   
+
+            if (nbytes < 0) {
+                perror("Read");
+                return 1;
+            }
             /* Calculate spring force */
-            force = 1*( center - position ) * spring_strength;
+            force = 5*( center - position ) * spring_strength;
             if (force >  1.0) force =  1.0;
             if (force < -1.0) force = -1.0;
 
@@ -302,8 +309,8 @@ int main()
             else if (force<-1.0) force=-1.0;
             effect.u.constant.level=(short)(force*31500.0);
             effect.direction=0xC000;
-            effect.u.constant.envelope.attack_level=(short)(force*10000.0); /* this one counts! */
-            effect.u.constant.envelope.fade_level=(short)(force*10000.0); /* only to be safe */
+            effect.u.constant.envelope.attack_level=(short)(force*31500.0); /* this one counts! */
+            effect.u.constant.envelope.fade_level=(short)(force*31500.0); /* only to be safe */
 
             /* Upload effect */
             if (ioctl(device_handle,EVIOCSFF,&effect)<0) {
@@ -326,17 +333,8 @@ int main()
             }
 
             
-            nbytes = read(s, &frame, sizeof(struct can_frame));
-                
+           
 
-
-            if (nbytes < 0) {
-                perror("Read");
-                return 1;
-            }
-
-            
-            
 
             if (frame.can_id == (0x321))
             {
@@ -359,7 +357,7 @@ int main()
                     if (position>1.0) position=1.0;
                     else if (position<-1.0) position=-1.0;
                     printf("position :%lf\n\n",position);
-                    //printf("center :%lf",center);
+                    printf("center :%lf",center);
 
                 }   
             }
@@ -491,7 +489,7 @@ int main()
                         printf("value : %d",event.value);
 
                         //On convertit la valeur lue entre 0 et 100
-                        float acc=(((float)event.value)/1024)*100;
+                        float acc=(((float)event.value)/255)*100;
 
                         frame.data[0]=100-(int)(acc); /*On soustrait la valeur calculée à 100 pour envoyer la frame car 
                         le calibrage est telle que lorsque l'on appuie pas sur la pédale,la valeur renvoyée par celle ci est 255*/
@@ -512,7 +510,7 @@ int main()
                         printf("Freins\r\n");
 
                         //On convertit la valeur lue entre 0 et 100
-                        float frein=(((float)event.value)/1024)*100;               
+                        float frein=(((float)event.value)/255)*100;               
 
                         frame.data[1]=100-(int)(frein);/*On soustrait la valeur calculée à 100 pour envoyer la frame car 
                         le calibrage est telle que lorsque l'on appuie pas sur la pédale,la valeur renvoyée par celle ci est 255*/
@@ -529,7 +527,7 @@ int main()
             
                 /*event.code=290 correspond à la touche rond. On a decidé que cette touche allumerait le clignotant droit
                 event.value=1 signifie que l'on a appuyé sur la touche*/
-                if (event.value==1 && event.code==292){ 
+                if (event.value==1 && event.code==290){ 
 
                     frame_light.can_id = 0x123;//Id de la frame sur laquelle il y a la valeur des clignotants
                     frame_light.can_dlc = 2;  
@@ -559,7 +557,7 @@ int main()
                     
 
                 //event.code=289 correspond à la touche carrée. On a decidé que cette touche allumerait le clignotant gauche
-                if (event.value==1 && event.code==291){ 
+                if (event.value==1 && event.code==289){ 
                     frame_light.can_id = 0x123;
                     frame_light.can_dlc = 2;  
                     printf("Cligno gauche\r\n");
@@ -586,7 +584,7 @@ int main()
 
 
                 //event.code=291 correspond à la touche triangle. On a decidé que cette touche allumerait les warnings
-                if (event.value==1 && event.code==290){ 
+                if (event.value==1 && event.code==291){ 
                     frame_light.can_id = 0x123;
                     frame_light.can_dlc = 2;  
                     
@@ -612,7 +610,7 @@ int main()
 
 
                 //event.code=708 correspond à la touche "-". On a decidé que cette touche allumerait les feux de croisement
-                if (event.value==1 && event.code==17){ 
+                if (event.value==1 && event.code==708){ 
                     frame_light.can_id = 0x123;//Id de la frame sur laquelle il y a la valeur des phares
                     frame_light.can_dlc = 2;  
 
@@ -638,8 +636,8 @@ int main()
                 }
 
 
-                //event.code=709 correspond à la touche "+". On a decidé que cette touche allumerait les feux de route
-                if (event.value==-1 && event.code==17){ 
+                //event.code=707 correspond à la touche "+". On a decidé que cette touche allumerait les feux de route
+                if (event.value==1 && event.code==707){ 
                     frame_light.can_id = 0x123;
                     frame_light.can_dlc = 2; 
 
