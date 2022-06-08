@@ -30,6 +30,9 @@ La voiture peut désormais rester sur la droite de la route et faire des tours d
 
 # Vidéo de présentation
 
+Lien de la playlist youtube :   
+https://www.youtube.com/watch?v=mxZtnBnt4FQ&list=PLV0rQv6um4COkC4oT7JkIQRmAOxK-9ZOC 
+
 
 # Liste des dépendances et pré-requis
 # Procédure de mise en route
