@@ -200,7 +200,7 @@ void init_device()
 int main()
 {   
 
-    //on initialise le vcan0
+    //on initialise le can0
     int s, i; 
     int nbytes;
     struct sockaddr_can addr;
@@ -224,7 +224,7 @@ int main()
         return 1;
     }
 
-    //on bind le vcan0 pour dire à l'ordinateur que c'est bien celui-ci que l'on doit utiliser.
+    //on bind le can0 pour dire à l'ordinateur que c'est bien celui-ci que l'on doit utiliser.
     if (bind(s, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
         perror("Bind");
         return 1;
@@ -243,7 +243,7 @@ int main()
     frame.data[2]=0x00;
     frame.can_dlc = 3;
 
-    //envoi de la frame
+    //envoi de la première frame
     if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
         perror("Write");
     return 1;
@@ -256,7 +256,7 @@ int main()
     frame_light.data[2]=0x00;
     frame_light.can_dlc = 3;
 
-    //envoi de la frame
+    //envoi de la deuxième frame
     if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
         perror("Write");
     return 1;
@@ -266,26 +266,28 @@ int main()
     les deux phares*/
     int etat_cligno=0;
     int etat_feux=0;
-    double consigne_direction = 0.0;
+
+
     double old;
-    int autonome = 1;
-    int auifg = 1;
-	double time,position,center,force,nombre_tours; //initialisatiuon des valeurs qui serviront au calcul du retour de force
+    int autonome = 1;//variable permettant d'alterner entre le mode pilotage automatique et le mode pilotage manuel
+	double time,position,center,force,nombre_tours,consigne_direction; //initialisatiuon des valeurs qui serviront au calcul du retour de force
     
-    //variables
-    double timout = 0.1;
+    //variables pour le timeout
+    double timout = 0.2;
     struct pollfd p[1];
     int t;
+
 	/* Initialize device, create constant force effect */
 	init_device();
 
-  
 
 	/* For ever */
 	while(1) {
+
+        //cas pilotage automatique
         if (autonome == 1)
         {   
-            
+            /* on met en place le timeout afin que le programme ne reste pas bloqué dans le read du can et passe à la suite si il n'a rien lu depuis 0.2s*/
             if (timout>0){
                 fcntl(s,F_SETFL,O_NONBLOCK);
                 p[0].fd = s;
@@ -295,21 +297,20 @@ int main()
 
             struct can_filter rfilter[1];
 
-            /*condition de "filtrage"*/
+            /*condition de filtrage*/
             rfilter[0].can_id   = 0x321;
-            rfilter[0].can_mask = 0xFFF; /*on veut laisser passer uniquement les ID de 0x100 à Ox1FF. 
-                                        /on utilise donc le masque 0xF00*/
+            rfilter[0].can_mask = 0xFFF; //on veut laisser passer uniquement les ID 0x321
+                                         //on utilise donc le masque 0xFFF
 
             setsockopt(s, SOL_CAN_RAW, CAN_RAW_FILTER, &rfilter, sizeof(rfilter));
 
+            //on commence la lecture
             nbytes = read(s, &frame, sizeof(struct can_frame));
-            printf("frame : %d, %d, %d\n\n",frame.data[0],frame.data[1],frame.data[2]);
 
-            /*if (nbytes < 0) {
-                perror("Read");
-                return 1;
-            }/*
+       
             /* Calculate spring force */
+
+            //la force que l'on applique dépend de center. C'est cette variable center qui va décider de la position où le volant est considéré comme centré
             force = 5*( center - position ) * spring_strength;
             if (force >  1.0) force =  1.0;
             if (force < -1.0) force = -1.0;
@@ -356,40 +357,62 @@ int main()
             }
 
         
-
+            //Si l'ID de la frame que l'on reçoit est 321 c'est à dire celle correspondante à la direction
             if (frame.can_id == (0x321))
             {
+                //Si la valeur de la direction est comprise entre 0 et 100
                 if (frame.data[2]<=0x64){
+
+                    //on convertit la valeur de la direction en un nombre entre 0 et 32767 correspondant à la moitié du nombre d'incréments du volant
                     consigne_direction=0x7FFF-((float)frame.data[2]/100.0*0x7FFF);
+
+                    //on convertit ce nombre d'incrément en un nombre entre -1 et 1 coorespondant au nombre du tours du volant
                     center = ((double)((consigne_direction)-axis_min))*2.0/(axis_max-axis_min)-1.0;
                     old = consigne_direction;
                     
                 }
+
+                //Si la valeur de la direction est comprise entre 156 et 255
                 if (frame.data[2]>=0x9C){
+
+                    //on convertit la valeur de la direction en un nombre entre 32767 et 65535 correspondant à l'autre moitié du nombre d'incréments du volant
                     consigne_direction=((float)(0xFF-frame.data[2])/100.0*0x7FFF)+0x7FFF;
+
+                    //on convertit ce nombre d'incrément en un nombre entre -1 et 1 coorespondant au nombre du tours du volant
                     center = ((double)((consigne_direction)-axis_min))*2.0/(axis_max-axis_min)-1.0;
                     old = consigne_direction;                    
                 }
+
+                //Si la valeur de la direction n'est pas comprise entre 0 et 255, alors la variable consigne_direction garde la valeur qu'elle avait avant
                 else{
                     consigne_direction = old;
                 }
             }
             
+
+            /* Get events */
+            //Boucle où on lit les valeurs récupérer sur le port USB du volant/pédalier
             while (read(device_handle,&event,sizeof(event))==sizeof(event)) {
                 if (event.type==EV_ABS && event.code==axis_code) {
-                    //Affectation de la position entre -1 et 1 servant à calculer la force à appliquer par le moteur du volant
+                    //On affecte la variable position entre -1 et 1 afin de calculer la force à appliquer par le moteur du volant
                     position=((double)((event.value)-axis_min))*2.0/(axis_max-axis_min)-1.0;
                     if (position>1.0) position=1.0;
                     else if (position<-1.0) position=-1.0;
-                    printf("position :%lf\n\n",position);
-                    printf("center :%lf",center);
 
                 }   
+
+                /*event.code=288 correspond à la touche croix. On a decidé que cette touche permettrait d'alterner entre le pilotage manuel et automatique
+                event.value=1 signifie que l'on a appuyé sur la touche. Ici on veut donc passer en mode manuel car on est déjà en mode automatique*/
                 if (event.value == 1 && event.code == 288){
+
+                    /*on envoi sur une frame d'ID 0x124 la valeur 0 afin que celle ci puisse être récupérée par 
+                    la STM 32 et que elle aussi passe en mode manuel*/
                     frame_light.can_id= 0x124;
                     frame_light.can_dlc = 1;
                     frame_light.data[0]=0x00;
-                    autonome = 0;
+                    autonome = 0;//on remet la variable autonome à 0 afin que le programme puisse passer dans son mode "pilotage manuel"
+
+                    //envoi de la frame
                     if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
                         perror("Write");
                     return 1;
@@ -462,21 +485,16 @@ int main()
             while (read(device_handle,&event,sizeof(event))==sizeof(event)) {
                 if (event.type==EV_ABS && event.code==axis_code) {
 
-                    //Affectation de la position entre -1 et 1 servant à calculer la force à appliquer par le moteur du volant
+                    //On affecte la variable position entre -1 et 1 afin de calculer la force à appliquer par le moteur du volant
                     position=((double)((event.value)-axis_min))*2.0/(axis_max-axis_min)-1.0;
                     if (position>1.0) position=1.0;
                     else if (position<-1.0) position=-1.0;
                 }
-                printf("type:%d\r\n",event.type);
-                printf("code:%d\r\n\n",event.code);
-                printf("value :%d\r\n\n",event.value);
 
                 //Cas où l'on "regarde" le volant
                 if (event.type==EV_ABS && event.code==0){
                     frame.can_id = 0x321;//définition de l'Id de la frame qui va être envoyé
-                    frame.can_dlc = 3;
-                    printf("volant\r\n");
-                    printf("value:%d\r\n",event.value);               
+                    frame.can_dlc = 3;          
 
                     //Si le volant dépasse la moitié des valeurs possibles c'est à dire s'il est à droite     
                     if (event.value>0x7FFF){
@@ -504,13 +522,11 @@ int main()
                         }
                     }
 
-                    //envoi de la frame sur le vcan0
+                    //envoi de la frame sur le can0
                     if (write(s, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
                         perror("Write");
                     return 1;
                     }
-                    printf("value:%d\r\n\n",event.value);     
-                    printf("code:%d",frame.data[2]);
                 }
                 
 
@@ -520,8 +536,6 @@ int main()
                     if (event.code==2){
                         frame.can_id = 0x321 ;
                         frame.can_dlc = 3;
-                        printf("Accélération\r\n");
-                        printf("value : %d",event.value);
 
                         //On convertit la valeur lue entre 0 et 100
                         float acc=(((float)event.value)/255)*100;
@@ -542,7 +556,6 @@ int main()
                     if (event.code==5){  
                         frame.can_id = 0x321 ;
                         frame.can_dlc = 3;  
-                        printf("Freins\r\n");
 
                         //On convertit la valeur lue entre 0 et 100
                         float frein=(((float)event.value)/255)*100;               
@@ -558,17 +571,24 @@ int main()
                     }
                 }
 
-
+                /*event.code=288 correspond à la touche croix. On a decidé que cette touche permettrait d'alterner entre le pilotage manuel et automatique
+                event.value=1 signifie que l'on a appuyé sur la touche. Ici on veut donc passer en mode automatique car on est déjà en mode manuel*/
                 if (event.value == 1 && event.code == 288){
+
+                    /*on envoi sur une frame d'ID 0x124 la valeur 1 afin que celle ci puisse être récupérée par 
+                    la STM 32 et que elle aussi passe en mode automatique*/
                     frame_light.can_id= 0x124;
                     frame_light.can_dlc = 1;
                     frame_light.data[0]=0x01;
-                    autonome = 1;
+                    autonome = 1;//on remet la variable autonome à 1 afin que le programme puisse passer dans son mode "pilotage automatique"
+
+                    //envoi de la frame
                     if (write(s, &frame_light, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
                         perror("Write");
                     return 1;
                     }
                 }
+
                 /*event.code=290 correspond à la touche rond. On a decidé que cette touche allumerait le clignotant droit
                 event.value=1 signifie que l'on a appuyé sur la touche*/
                 if (event.code==290 && event.value ==1){
@@ -577,7 +597,6 @@ int main()
                     frame_light.can_id = 0x123;//Id de la frame sur laquelle il y a la valeur des clignotants
                     frame_light.can_dlc = 2;  
 
-                    printf("Cligno droite\r\n");
                     //Si etat_cligno est différent de 1 c'est à dire si le clignotant droit n'est pas allumé
                     if (etat_cligno!=1){
                         frame_light.data[1]=0x01;//on allume le clignotant droit
@@ -606,7 +625,6 @@ int main()
                 if (event.value==1 && event.code==289){ 
                     frame_light.can_id = 0x123;
                     frame_light.can_dlc = 2;  
-                    printf("Cligno gauche\r\n");
 
                     //Si etat_cligno est différent de 2 c'est à dire si le clignotant gauche n'est pas allumé
                     if (etat_cligno!=2){
