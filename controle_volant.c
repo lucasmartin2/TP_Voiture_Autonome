@@ -19,7 +19,7 @@
 
 #include "bitmaskros.h"
 
-#define DEFAULT_DEVICE_NAME "/dev/input/event14"
+#define DEFAULT_DEVICE_NAME "/dev/input/event6"
 #define DEFAULT_UPDATE_RATE      25.0
 #define DEFAULT_MOTION_FREQUENCY  0.1
 #define DEFAULT_MOTION_AMPLITUDE  1.0

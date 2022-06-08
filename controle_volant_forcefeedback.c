@@ -41,7 +41,7 @@
 #include <poll.h>
 
 /* Default values for the options */
-#define DEFAULT_DEVICE_NAME "/dev/input/event14"
+#define DEFAULT_DEVICE_NAME "/dev/input/event6"
 //Le choix de l'event dépend des autorisations que l'on a sur ceux-ci.
 #define DEFAULT_UPDATE_RATE      25.0
 #define DEFAULT_MOTION_FREQUENCY  0.1
@@ -268,7 +268,7 @@ int main()
     int etat_feux=0;
     double consigne_direction = 0.0;
     double old;
-    int autonome = 0;
+    int autonome = 1;
     int auifg = 1;
 	double time,position,center,force,nombre_tours; //initialisatiuon des valeurs qui serviront au calcul du retour de force
     

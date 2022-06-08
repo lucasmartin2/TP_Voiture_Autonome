@@ -123,7 +123,7 @@ int TLE_SPI_TransmitReceive(uint16_t SPI_msg, uint16_t *register_state)
 int main(void)
 {
   /* USER CODE BEGIN 1 */
-  uint16_t speed = 0;
+	uint16_t speed = 0;
   uint16_t rpm = 0;
   uint8_t fuel_level = 100;
   int arret=0;
@@ -229,20 +229,26 @@ int main(void)
 
 
       if(autonome==1){
+    	  //on détermine l'orientation de la voiture en rajoutant un offset permettant d'assurer que la voiture reste à droite
 		  int road_orientation = 0.1*(float)((road.full_left+3*road.left)-(road.full_right+3*road.right+90));
 
-
+		  //on limite la valeur de la direction de sorte à ne pas envoyer une valeur trop grande au simulateur
 		  if(road_orientation > 100) road_orientation = 100;
 		  if(road_orientation < -100) road_orientation = -100;
 
 		  int vitesse_max=50;
+
+		  //lorsque la voiture rencontre un céder le passage ou un passage piéton elle se limite à une vitesse de 30km/h
 		  if((crossing.middle_right+crossing.middle_right>10) || (yield.middle_right+yield.middle_right>10)) vitesse_max=30;
+
 
 		  char throttle = 0;
 		  char brake=0x32;
+
+		  //on change la valeur de l'accélerateur et du frain afin de toujours rester autour de la vitesse max qu'on impose
 		  if(vitesse<vitesse_max) throttle = 0x32, brake=0x00;
 
-
+		  //lorsqu'on rencontre un top, on s'arrête 3 secondes
 		  if(((stop.middle_left+stop.middle_right)>12) && (arret=0)){
 			throttle=0x00;
 			brake=0x64;
@@ -255,6 +261,8 @@ int main(void)
 		  }
 
 		  set_blink_cmd(blink_off);
+
+		  //on met les clignotants à gauche ou à droite si le virage qu'on prend est très important
 		  if(road_orientation<-2){
 			  set_blink_cmd(right_blink_on);
 		  }
@@ -262,6 +270,8 @@ int main(void)
 		  if(road_orientation>2){
 			  set_blink_cmd(right_blink_on);
 		  }
+
+		  //on envoie au simulateur la valeur que l'on souhaite imposer aux différents actionneurs
 		  CAN_send_lightings();
 		  CAN_send_move_car(throttle, brake, (signed char)road_orientation);
       }
