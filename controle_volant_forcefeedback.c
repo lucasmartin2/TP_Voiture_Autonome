@@ -38,7 +38,7 @@
 #include <time.h>
 
 #include "bitmaskros.h"
-#include <poll.h>
+#include <poll.h>//bibliothèque pour le timeout
 
 /* Default values for the options */
 #define DEFAULT_DEVICE_NAME "/dev/input/event6"
