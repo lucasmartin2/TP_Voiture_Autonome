@@ -24,6 +24,11 @@ Nous avons commencé à implémenter les fonctions néccéssaires au déplacemen
 
 La voiture peut désormais rester sur la droite de la route et faire des tours de manière autonome, en activant ses clignotants et gérant sa vitesse en fonction des passages piétons, cédez le passage et STOP qu'elle détecte dans ces capteurs.
 
+## 3. Faire tourner le volant tout seul lorsque la voiture roule dans le simulateur  
+
+Nous avons réussi à faire tourner le volant tout seul en fonction du mouvement de la voiture dans le simulateur. Après quelques problèmes, celui-ci est désormais rapide et précis et imite parfaitement les mouvement du véhicule dans avsim2D piloté par le programme de conduite autonome.  
+
+
 # Architecture du projet
 
 ![architecture](architecture.png)
